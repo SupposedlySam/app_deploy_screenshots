@@ -1,6 +1,8 @@
 import 'package:app_deploy_screenshots/app_deploy_screenshots.dart';
 import 'package:app_deploy_screenshots/src/frame/caption.dart';
+import 'package:app_deploy_screenshots/src/frame/caption_layout.dart';
 import 'package:app_deploy_screenshots/src/frame/frame_compositor.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -30,6 +32,46 @@ void main() {
       expect(parse('**a** and ** b'), ['**a**', ' and ** b']);
       expect(parse('Plain'), ['Plain']);
       expect(parse(''), isEmpty);
+    });
+  });
+
+  group('unmarked emphasis warning', () {
+    List<String> warningsFor(List<Caption> captions) {
+      final printed = <String>[];
+      final original = debugPrint;
+      debugPrint = (message, {wrapWidth}) => printed.add(message ?? '');
+      try {
+        for (final caption in captions) {
+          CaptionLayout.of(MarketingFrame(caption: caption), 400, 1);
+        }
+      } finally {
+        debugPrint = original;
+      }
+      return printed.where((m) => m.contains('no **markers**')).toList();
+    }
+
+    test('is quiet when only the headline is marked', () {
+      expect(
+        warningsFor([
+          const Caption(
+            headline: 'A **b**',
+            subheadline: 'c',
+            footnote: 'd',
+            emphasis: CaptionEmphasis.color(Color(0xFFFF9800)),
+          ),
+        ]),
+        isEmpty,
+      );
+    });
+
+    test('fires once for a caption that marks nothing', () {
+      const unmarked = Caption(
+        headline: 'Nothing marked here',
+        subheadline: 'or here',
+        emphasis: CaptionEmphasis.color(Color(0xFFFF9800)),
+      );
+      // Laid out once per device and variant: still one warning.
+      expect(warningsFor([unmarked, unmarked, unmarked]), hasLength(1));
     });
   });
 

@@ -1,3 +1,7 @@
+## 1.2.1
+
+- fix: a caption with emphasis warned once per unmarked line and once per image, so emphasising only the headline (the usual case) printed a warning for every subheadline on every device. It now warns only when no line of the caption is marked, once per caption. Reported by the Rubric app.
+
 ## 1.2.0
 
 A whole store listing from one test: slides that aren't screenshots, layouts the top apps use, and output fastlane can upload as it is.

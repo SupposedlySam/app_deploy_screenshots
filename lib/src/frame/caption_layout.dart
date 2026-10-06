@@ -36,18 +36,11 @@ class CaptionLayout {
     }
 
     final emphasis = caption.emphasis;
+    if (emphasis != null) _warnIfUnmarked(caption);
     _CaptionLine line(String text, TextStyle style, {bool parse = true}) {
       final runs = parse && emphasis != null
           ? parseCaptionMarkup(text)
           : [CaptionRun(text)];
-      if (parse && emphasis != null && !runs.any((r) => r.emphasized)) {
-        // A builder may return a locale's text without markers, so this
-        // warns rather than fails.
-        debugPrint(
-          'app_deploy_screenshots: caption "$text" has emphasis set but no '
-          '**markers**.',
-        );
-      }
       return _CaptionLine.layout(
         runs,
         style,
@@ -104,6 +97,25 @@ class CaptionLayout {
           parse: false,
         ),
     ], unit);
+  }
+
+  /// Captions already warned about, so each is reported once, not once per
+  /// device and variant.
+  static final _warned = <String>{};
+
+  /// Warns when [caption] sets emphasis but marks nothing in any line.
+  /// Emphasising only the headline is normal, so a single unmarked line
+  /// isn't a mistake. A builder may return a locale's text without markers,
+  /// so this warns rather than fails.
+  static void _warnIfUnmarked(Caption caption) {
+    bool marked(String? text) =>
+        text != null && parseCaptionMarkup(text).any((r) => r.emphasized);
+    if (marked(caption.headline) || marked(caption.subheadline)) return;
+    if (!_warned.add(caption.headline)) return;
+    debugPrint(
+      'app_deploy_screenshots: caption "${caption.headline}" has emphasis '
+      'set but no **markers** in its headline or subheadline.',
+    );
   }
 
   final List<_CaptionLine> _lines;
