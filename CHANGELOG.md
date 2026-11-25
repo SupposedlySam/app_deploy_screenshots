@@ -1,3 +1,14 @@
+## 1.3.0
+
+iPhone Duo support (#2). Everything written for 1.2 keeps working, and existing tests write the same files.
+
+- feat: `Device.iphoneDuoOuter` (1398 × 2034) and `Device.iphoneDuoInner` (2007 × 2853), with safe areas measured on the Duo simulator. They aren't added to `Device.appStore` or `byPlatform`.
+- feat: `Device.statusBarEdge` (`StatusBarEdge.top`, `.left`, `.right`). `StatusBarOverlay` draws a side status bar as a column below the camera and takes its icon colour from the app's `SystemUiOverlayStyle` under that column. `ScreenCrop.belowStatusBar` keeps a side status bar. On a tall top bar across a wide screen (44 pt or more, 600 pt or wider: the Duo's inner display) the iOS bar gathers the clock and icons at the trailing end, as the Duo simulator draws it, instead of the iPad layout; no earlier preset has a bar that shape.
+- feat: `Device.camera` declares the camera for `ScreenCutout.auto` to draw: `CameraCutout.hole(diameter:, top:, left:/right:)`, `.island`, `.notch` or `.none`. Devices that don't declare one keep the guess from their top inset.
+- feat: `Device.screenCorners` gives each screen corner its own radius (the Duo's outer display is tighter on the hinge side). `Device.screenRadii` reads the radii either way.
+- feat: a warning when two devices upload into one App Store Connect set, such as two 6.9" sizes or both Duo displays, or when a device's size fits no set. fastlane deliver's display types are mirrored from its `app_screenshot.rb`.
+- `DisplaySize.fiveFour` (5.4) and `DisplaySize.sevenSix` (7.6) are new, for the Duo's displays. They are added at the end of the enum, so no existing value's index or order changes. A `switch` that lists every `DisplaySize` value without a default now needs these two cases.
+
 ## 1.2.1
 
 - fix: a caption with emphasis warned once per unmarked line and once per image, so emphasising only the headline (the usual case) printed a warning for every subheadline on every device. It now warns only when no line of the caption is marked, once per caption. Reported by the Rubric app.

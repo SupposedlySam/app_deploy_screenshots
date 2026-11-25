@@ -23,10 +23,10 @@ Every image in this README was rendered by the [example app](example/)'s tests. 
 
 ```yaml
 dev_dependencies:
-  app_deploy_screenshots: ^1.2.0
+  app_deploy_screenshots: ^1.3.0
 ```
 
-Upgrading from 1.0 or 1.1? Your tests keep working as they are. A few 1.x options are deprecated in favour of new ones and will be removed in 2.0; see [Moving off deprecated options](#moving-off-deprecated-options).
+Upgrading from an earlier 1.x? Your tests keep working as they are. A few 1.x options are deprecated in favour of new ones and will be removed in 2.0; see [Moving off deprecated options](#moving-off-deprecated-options).
 
 ## Quick start
 
@@ -166,6 +166,21 @@ The static methods (`AppDeployScreenshots.forStores`, `widgetForStores`, `poster
 
 `Device.appStore` and `Device.playStore` group the required sizes, and are the default devices. Pass `devices:` to choose, e.g. `devices: Device.appStore` for an iOS-only app.
 
+### iPhone Duo
+
+App Store Connect asks for iPhone Duo screenshots from April 2027, for apps built with the iOS 27.1 SDK or later. Both displays have a preset, and both upload into the one iPhone Duo screenshot set:
+
+| Preset | Pixels | Screen |
+| --- | --- | --- |
+| `Device.iphoneDuoOuter` | 1398 × 2034 | Outer display, folded. The status bar runs down the right edge, below a camera hole in the top-right corner. |
+| `Device.iphoneDuoInner` | 2007 × 2853 | Inner display, unfolded. The camera sits under the screen, so no cutout is drawn. |
+
+```dart
+devices: [...Device.appStore, Device.iphoneDuoOuter, Device.iphoneDuoInner],
+```
+
+They aren't in `Device.appStore`, so existing tests keep writing what they wrote. Their safe areas were measured on the Duo simulator. Screenshots from both displays go into one set, so the package prints a warning when you capture both, telling you they will be mixed (up to 10 per set).
+
 Google Play's documented limit is a long side no more than twice the short side, which a native 20:9 phone (1080 × 2400) breaks. Several top apps have screenshots that tall live on Play, but `Device.playStorePhone` (9:16) is the safe choice and also qualifies for promotional placement. To show a tall phone on a 9:16 slide, capture on `Device.playStorePhoneTall` and frame it with `MarketingFrame(canvasSize: Size(1080, 1920))`.
 
 ## Store artwork
@@ -255,6 +270,10 @@ To style captions once with the static methods, as `StoreListing` does, give eac
 `StatusBarOverlay()` draws a clean iOS or Android status bar into the device's top safe area: full signal, Wi-Fi and battery, and the time Apple and Google use in their own marketing (9:41 on iOS, 9:30 on Android). A widget test otherwise has no status bar at all.
 
 The icons are dark or light to match the `SystemUiOverlayStyle` your app publishes (an `AppBar` does this for you), as on a real phone. Override them with `iconBrightness:`, and the clock with `time:`.
+
+On a device whose status bar runs down a side (`Device.statusBarEdge`, as on the iPhone Duo's outer display), the clock and icons stack in that column, below the camera, and the icon colour follows the style your app publishes under that column. `ScreenCrop.belowStatusBar` leaves a side status bar in place, since crops only cut the top and bottom.
+
+On the Duo's inner display, a tall bar across a wide screen, the iOS clock and icons sit together at the trailing end, as the Duo simulator draws them, rather than spread out as on an iPad.
 
 ### Decorations
 
@@ -419,6 +438,7 @@ fastlane/
 - Each store names the locale folder its own way (Japanese is `ja` on the App Store and `ja-JP` on Play), and the package uses the right one for each.
 - Android screenshots go into supply's phone, 7", 10", TV and Wear folders, by `Device.effectiveType`.
 - Both tools upload every file in a folder, in name order. So, before anything is captured, it's an error to put two variants in one folder (light and dark of one locale), two devices in one upload slot, or a locale the store doesn't list. `localeFolder:` names a folder yourself, and `defaultLocale:` is the folder for variants without a locale (it only names the folder; give the variants a locale to render in another language).
+- Some slots take several sizes: the 6.9" set takes 1260 × 2736, 1290 × 2796 and 1320 × 2868, and the iPhone Duo set takes both displays. When two of your devices land in one set, or a device's size fits no set, a warning names them. It doesn't throw, because a Duo listing that shows both displays is a fair choice.
 - supply has no Chromebook folder, so write Chromebook screenshots with `OutputLayout.folders()`.
 
 ## Review
@@ -483,6 +503,8 @@ const tallAndroid = Device(
   screenCornerRadius: 32,
 );
 ```
+
+A device can also say where its camera is, for `ScreenCutout.auto` to draw: `camera: CameraCutout.hole(diameter:, top:, left: or right:)`, `CameraCutout.island`, `.notch` or `.none`. Without it the cutout is guessed from the top inset. `screenCorners: BorderRadius.only(...)` gives each corner its own radius, and `statusBarEdge:` moves the status bar to the `left` or `right` inset.
 
 `device.pixelSize` is the capture size, `device.copyWith(...)` changes any field, and `device.meetsPlayStoreRequirements()` checks Google Play's size rules.
 
