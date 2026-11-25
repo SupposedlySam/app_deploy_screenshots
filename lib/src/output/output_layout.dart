@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../device.dart';
 import '../variant.dart';
+import 'app_store_display.dart';
 import 'output_paths.dart';
 import 'store_locales.dart';
 
@@ -139,7 +140,62 @@ final class _Fastlane extends OutputLayout {
       'one would replace or join the other in that upload slot. Write the '
           'others with OutputLayout.folders().',
     );
+    _warnOnSharedAppStoreSets(devices);
     return _path;
+  }
+
+  /// App Store devices already warned about, so a test that writes many
+  /// screenshots warns once, not once per screenshot.
+  static final _warned = <String>{};
+
+  /// Warns when deliver would file two devices' screenshots in one App
+  /// Store Connect set, or would reject a device's size.
+  ///
+  /// The check above refuses two devices of one pixel size. Devices of
+  /// different sizes can still share a set: 1290 x 2796 and 1320 x 2868
+  /// are both 6.9", and the iPhone Duo's outer and inner displays share one
+  /// set. deliver then uploads both devices' files into that set, sorted by
+  /// file name, and a set holds at most 10. That is sometimes intended (a
+  /// Duo listing showing both displays), so this warns rather than throws:
+  /// throwing would also have broken setups that upload today.
+  static void _warnOnSharedAppStoreSets(List<Device> devices) {
+    final bySet = <String, List<Device>>{};
+    for (final device in devices.where(
+      (d) => d.platform == DevicePlatform.ios,
+    )) {
+      // deliver reads the whole path only to tell a 12.9" iPad from a 13"
+      // and a TV from a Vision Pro; the device name is what varies there.
+      final set = AppStoreDisplay.of(device, device.name);
+      if (set == null) {
+        _warnOnce(
+          '${device.name} captures at ${_pixels(device)}, which fastlane '
+          'deliver does not accept for any App Store screenshot set, so the '
+          'upload will reject it. Device.appStore lists the sizes App Store '
+          'Connect requires.',
+        );
+        continue;
+      }
+      (bySet[set] ??= []).add(device);
+    }
+    for (final MapEntry(key: set, value: shared) in bySet.entries) {
+      if (shared.length < 2) continue;
+      _warnOnce(
+        '${shared.map((d) => '${d.name} (${_pixels(d)})').join(' and ')} '
+        'all go to the ${AppStoreDisplay.describe(set)} screenshot set, so '
+        'fastlane deliver uploads them into that one set, mixed in file '
+        'name order, with at most 10 per set. If that is not what you want, '
+        'keep one of them and write the others with OutputLayout.folders().',
+      );
+    }
+  }
+
+  static String _pixels(Device d) =>
+      '${d.pixelSize.width.round()} × ${d.pixelSize.height.round()} px';
+
+  static void _warnOnce(String message) {
+    if (_warned.add(message)) {
+      debugPrint('⚠️ app_deploy_screenshots: $message');
+    }
   }
 
   /// Throws if two of [items] share a [slot].

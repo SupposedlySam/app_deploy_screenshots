@@ -26,18 +26,12 @@ abstract final class DevicePainter {
     required double perPoint,
     required double unit,
   }) {
-    final radiusPoints =
-        style.cornerRadius ??
-        (device.screenCornerRadius > 0 ? device.screenCornerRadius : 16);
     final local = Rect.fromCenter(
       center: Offset.zero,
       width: screenSize.width,
       height: screenSize.height,
     );
-    final screenShape = RRect.fromRectAndRadius(
-      local,
-      Radius.circular(radiusPoints * perPoint),
-    );
+    final screenShape = (_radiiFor(device, style) * perPoint).toRRect(local);
     final outer = screenShape.inflate((style.bezel?.width ?? 0) * perPoint);
 
     canvas
@@ -85,13 +79,14 @@ abstract final class DevicePainter {
       );
     // A cutout sits over the status bar, so not when that is cropped away.
     if (!style.crop.hidesStatusBarOn(device)) {
-      _paintCutout(
-        canvas,
-        style.cutout.shapeFor(device),
-        local,
-        perPoint,
-        style.bezel?.color ?? const Color(0xFF000000),
-      );
+      style.cutout
+          .shapeFor(device)
+          .paint(
+            canvas,
+            local,
+            perPoint,
+            style.bezel?.color ?? const Color(0xFF000000),
+          );
     }
     canvas.restore();
 
@@ -123,6 +118,17 @@ abstract final class DevicePainter {
         ..restore();
     }
     canvas.restore();
+  }
+
+  /// The screen's corner radii in device points: the style's one radius
+  /// if it sets one, else the device's own, else 16 on every corner for a
+  /// device that has none.
+  static BorderRadius _radiiFor(Device device, DeviceStyle style) {
+    if (style.cornerRadius case final radius?) {
+      return BorderRadius.circular(radius);
+    }
+    final radii = device.screenRadii;
+    return radii == BorderRadius.zero ? BorderRadius.circular(16) : radii;
   }
 
   /// Draws side buttons sticking out of [outer] by 2.5 pt: on iPhone the
@@ -164,50 +170,6 @@ abstract final class DevicePainter {
     } else {
       button(false, 0.20, 0.27); // power
       button(false, 0.31, 0.43); // volume
-    }
-  }
-
-  /// Draws [shape] at the top centre of [screen], sized in device points.
-  static void _paintCutout(
-    Canvas canvas,
-    CutoutShape shape,
-    Rect screen,
-    double perPoint,
-    Color color,
-  ) {
-    final paint = Paint()..color = color;
-    final cx = screen.center.dx;
-    switch (shape) {
-      case CutoutShape.none:
-        return;
-      case CutoutShape.island:
-        // iPhone 15/16 Pro Dynamic Island: 126 x 37 pt, 11 pt from the top.
-        final w = 126 * perPoint, h = 37 * perPoint;
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromLTWH(cx - w / 2, screen.top + 11 * perPoint, w, h),
-            Radius.circular(h / 2),
-          ),
-          paint,
-        );
-      case CutoutShape.notch:
-        // Notched iPhones: about 210 x 30 pt, flush with the top edge.
-        final w = 210 * perPoint, h = 30 * perPoint;
-        canvas.drawRRect(
-          RRect.fromRectAndCorners(
-            Rect.fromLTWH(cx - w / 2, screen.top, w, h),
-            bottomLeft: Radius.circular(20 * perPoint),
-            bottomRight: Radius.circular(20 * perPoint),
-          ),
-          paint,
-        );
-      case CutoutShape.punchHole:
-        // A centred front camera, 12 pt across, 12 pt from the top.
-        canvas.drawCircle(
-          Offset(cx, screen.top + 12 * perPoint),
-          6 * perPoint,
-          paint,
-        );
     }
   }
 }

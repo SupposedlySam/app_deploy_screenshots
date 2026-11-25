@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:app_deploy_screenshots/app_deploy_screenshots.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -198,6 +199,97 @@ void main() {
         ),
         throwsArgumentError,
       );
+    });
+
+    group('warns when deliver would share an App Store set', () {
+      late List<String> printed;
+      late DebugPrintCallback original;
+      setUp(() {
+        printed = [];
+        original = debugPrint;
+        debugPrint = (message, {wrapWidth}) => printed.add(message ?? '');
+      });
+      tearDown(() => debugPrint = original);
+
+      // Messages are printed once per process, so each test uses device
+      // names of its own.
+      List<String> warningsFor(List<Device> devices) {
+        fastlane.pathsFor(devices, const [ScreenshotVariant.none]);
+        return printed
+            .where((m) => m.contains('app_deploy_screenshots'))
+            .toList();
+      }
+
+      test('two 6.9" sizes: one set, a warning, no error', () {
+        final warnings = warningsFor([
+          Device.appStoreIphone69.copyWith(name: 'big_1320'),
+          Device.iphone16ProMax.copyWith(name: 'big_1290'),
+        ]);
+        expect(warnings, hasLength(1));
+        expect(
+          warnings.single,
+          allOf(
+            contains('big_1320 (1320 × 2868 px) and big_1290 (1290 × 2796 px)'),
+            contains('iPhone 6.9" screenshot set'),
+          ),
+        );
+      });
+
+      test('the iPhone Duo outer and inner displays share one set', () {
+        const outer = Device(
+          name: 'duo_outer_probe',
+          size: Size(466, 678),
+          devicePixelRatio: 3,
+          platform: DevicePlatform.ios,
+        );
+        final inner = outer.copyWith(
+          name: 'duo_inner_probe',
+          size: const Size(669, 951),
+        );
+        final warnings = warningsFor([outer, inner]);
+        expect(warnings.single, contains('iPhone Duo screenshot set'));
+      });
+
+      test('the required sizes are quiet', () {
+        // Control for the two above: an iPhone and an iPad, one set each.
+        expect(warningsFor(Device.appStore), isEmpty);
+        // And the capture did happen: both got a path.
+        expect(path(fastlane, Device.appStoreIpad13), contains('ipad_13'));
+      });
+
+      test('a size deliver does not accept', () {
+        final warnings = warningsFor([
+          Device.phone.copyWith(name: 'tiny_probe'),
+        ]);
+        expect(
+          warnings.single,
+          allOf(
+            contains('tiny_probe captures at 375 × 667 px'),
+            contains('does not accept'),
+          ),
+        );
+      });
+
+      test('says it once, not once per screenshot', () {
+        final devices = [
+          Device.appStoreIphone69.copyWith(name: 'once_a'),
+          Device.iphone16ProMax.copyWith(name: 'once_b'),
+        ];
+        warningsFor(devices);
+        warningsFor(devices);
+        expect(printed.where((m) => m.contains('once_a')), hasLength(1));
+      });
+
+      test('Android devices are not App Store devices', () {
+        // A size no App Store set takes, so iOS would warn about it.
+        final android = Device.playStorePhone.copyWith(name: 'android_probe');
+        expect(warningsFor([android]), isEmpty);
+        expect(
+          warningsFor([android.copyWith(platform: DevicePlatform.ios)]),
+          hasLength(1),
+          reason: 'control: the same device on iOS warns',
+        );
+      });
     });
 
     test('maps the default locale per store, and can be overridden', () {

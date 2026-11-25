@@ -41,13 +41,8 @@ extension WidgetFlutterBindingExtensions on TestWidgetsFlutterBinding {
     // logical points, like `MediaQuery.padding`. Before 1.1.0 the constants
     // were written pre-divided (`59 / 3`) and applied as physical pixels, so
     // apps saw a 6.6pt notch on a 59pt device.
-    final safeArea = device.safeArea * device.devicePixelRatio;
-    platformDispatcher.implicitView!.padding = FakeViewPadding(
-      bottom: safeArea.bottom,
-      left: safeArea.left,
-      right: safeArea.right,
-      top: safeArea.top,
-    );
+    platformDispatcher.implicitView!.safeAreaTestValue =
+        device.safeArea * device.devicePixelRatio;
   }
 
   /// Resets any configuration that may be been specified by applyDeviceOverrides
@@ -59,15 +54,18 @@ extension WidgetFlutterBindingExtensions on TestWidgetsFlutterBinding {
     platformDispatcher.clearTextScaleFactorTestValue();
     platformDispatcher.clearPlatformBrightnessTestValue();
     platformDispatcher.implicitView!.resetPadding();
+    platformDispatcher.implicitView!.resetViewPadding();
     await setSurfaceSize(null);
   }
 }
 
 /// Convenience extensions for configuring elements of the TestView
 extension TestViewExtensions on TestFlutterView {
-  /// convenience wrapper for configuring the padding
+  /// Sets the view's `padding` and `viewPadding` to the same safe area, as a
+  /// device with the keyboard down reports them.
   ///
-  /// [safeArea] specifies the safe area insets for all 4 edges that you wish to simulate
+  /// [safeArea] specifies the safe area insets for all 4 edges that you wish
+  /// to simulate, in physical pixels like [FakeViewPadding].
   ///
   /// ## Example
   /// ```dart
@@ -78,11 +76,16 @@ extension TestViewExtensions on TestFlutterView {
   /// });
   /// ```
   set safeAreaTestValue(EdgeInsets safeArea) {
-    padding = FakeViewPadding(
+    final inset = FakeViewPadding(
       bottom: safeArea.bottom,
       left: safeArea.left,
       right: safeArea.right,
       top: safeArea.top,
     );
+    padding = inset;
+    // With the keyboard down a real device reports the same inset as
+    // viewPadding. Setting only `padding` left viewPadding at zero, so widgets
+    // that read it laid out as if there were no notch or home indicator.
+    viewPadding = inset;
   }
 }

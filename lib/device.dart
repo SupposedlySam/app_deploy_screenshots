@@ -9,6 +9,10 @@ library;
 
 import 'package:flutter/widgets.dart';
 
+import 'src/camera_cutout.dart';
+
+export 'src/camera_cutout.dart' show CameraCutout;
+
 enum DevicePlatform { ios, android }
 
 /// Represents standard iOS device display sizes
@@ -28,7 +32,12 @@ enum DisplaySize {
   tenFive(10.5),
   eleven(11.0),
   twelveNine(12.9),
-  thirteen(13.0);
+  thirteen(13.0),
+
+  // Added in 1.3.0 for the iPhone Duo. Appended rather than placed in size
+  // order so every earlier value keeps its index and its place in `values`.
+  fiveFour(5.4),
+  sevenSix(7.6);
 
   const DisplaySize(this.inches);
   final double inches;
@@ -38,6 +47,14 @@ enum DisplaySize {
   @override
   String toString() => label;
 }
+
+/// The edge of the screen a [Device]'s status bar runs along. Its depth is
+/// the device's `safeArea` inset on that edge.
+///
+/// Almost every device has it on the [top]. The iPhone Duo's outer display
+/// runs it down the right edge in portrait, below the camera, and the Duo's
+/// inner display does the same in landscape.
+enum StatusBarEdge { top, left, right }
 
 /// The kind of device a [Device] is. Store upload folders that sort
 /// screenshots by kind, such as fastlane supply's, use it.
@@ -60,6 +77,9 @@ class Device {
     this.brightness = Brightness.light,
     this.safeArea = const EdgeInsets.all(0),
     this.screenCornerRadius = 0,
+    this.screenCorners,
+    this.camera,
+    this.statusBarEdge = StatusBarEdge.top,
     this.type,
   });
 
@@ -221,6 +241,51 @@ class Device {
     platform: DevicePlatform.ios,
     devicePixelRatio: 3.0,
     safeArea: EdgeInsets.only(top: 62, bottom: 34),
+  );
+
+  /// iPhone Duo, outer display: 1398 × 2034 px, the size App Store Connect
+  /// takes for it.
+  ///
+  /// Measured on Xcode 27.2's iPhone Duo simulator (iOS 27.2), portrait:
+  /// the status bar runs down the right edge, 84 pt wide, below a camera
+  /// hole in the top-right corner; the home indicator takes 34 pt at the
+  /// bottom. The corners are tight on the hinge side (left) and round on
+  /// the right, as in Apple's Duo bezel.
+  static const Device iphoneDuoOuter = Device(
+    name: 'iphone_duo_outer',
+    size: Size(466, 678), // 1398/3, 2034/3
+    displaySize: DisplaySize.fiveFour,
+    platform: DevicePlatform.ios,
+    devicePixelRatio: 3.0,
+    safeArea: EdgeInsets.only(bottom: 34, right: 84),
+    statusBarEdge: StatusBarEdge.right,
+    screenCorners: BorderRadius.only(
+      topLeft: Radius.circular(8),
+      bottomLeft: Radius.circular(8),
+      topRight: Radius.circular(57),
+      bottomRight: Radius.circular(57),
+    ),
+    camera: CameraCutout.hole(diameter: 36, top: 48, right: 47.5),
+  );
+
+  /// iPhone Duo, inner display: 2007 × 2853 px, the size App Store Connect
+  /// takes for it.
+  ///
+  /// Measured on Xcode 27.2's iPhone Duo simulator (iOS 27.2), open and
+  /// portrait: an 82 pt status bar on top and 34 pt for the home indicator.
+  /// The camera sits under the display, so no cutout is drawn.
+  ///
+  /// App Store Connect files this and [iphoneDuoOuter] in one screenshot
+  /// set, and `OutputLayout.fastlane` warns when both are captured.
+  static const Device iphoneDuoInner = Device(
+    name: 'iphone_duo_inner',
+    size: Size(669, 951), // 2007/3, 2853/3
+    displaySize: DisplaySize.sevenSix,
+    platform: DevicePlatform.ios,
+    devicePixelRatio: 3.0,
+    safeArea: EdgeInsets.only(top: 82, bottom: 34),
+    screenCornerRadius: 53,
+    camera: CameraCutout.none,
   );
 
   /// iPhone Devices (6.5")
@@ -454,7 +519,37 @@ class Device {
 
   /// Corner radius of the physical screen in logical points, used when a
   /// `MarketingFrame` draws the screen. 0 means square corners.
+  ///
+  /// One radius for all four corners. For a screen whose corners differ,
+  /// set [screenCorners], which takes precedence.
   final double screenCornerRadius;
+
+  /// The radius of each corner of the physical screen, in logical points,
+  /// for a screen whose corners differ; null when they are all
+  /// [screenCornerRadius]. Read [screenRadii] for the radii either way.
+  ///
+  /// The iPhone Duo's outer display is one: its corners are tight on the
+  /// hinge side and round on the other.
+  final BorderRadius? screenCorners;
+
+  /// The radius of each corner of the physical screen: [screenCorners], or
+  /// [screenCornerRadius] on every corner.
+  BorderRadius get screenRadii =>
+      screenCorners ?? BorderRadius.circular(screenCornerRadius);
+
+  /// The front camera's cutout on the screen, drawn by a `MarketingFrame`
+  /// whose `DeviceStyle` uses `ScreenCutout.auto`.
+  ///
+  /// Null, the default, guesses it from [size], [platform] and the top
+  /// [safeArea] inset, as before this field existed. Set it when the guess
+  /// is wrong: a camera off-centre or in a corner, or one under the display
+  /// ([CameraCutout.none]).
+  final CameraCutout? camera;
+
+  /// The edge the status bar runs along; [StatusBarEdge.top] unless set.
+  /// A `StatusBarOverlay` draws the bar there, into the [safeArea] inset on
+  /// that edge.
+  final StatusBarEdge statusBarEdge;
 
   /// What kind of device this is, or null to work it out from [size]; see
   /// [effectiveType]. Set it for a TV or Chromebook, which size can't tell
@@ -488,11 +583,16 @@ class Device {
       ipadProM4,
       ipadPro12_9,
       ipadPro11,
+      iphoneDuoOuter,
+      iphoneDuoInner,
       // Add any other device constants here
     ].where((device) => device.displaySize == size).toList();
   }
 
-  /// [copyWith] convenience function for [Device] modification
+  /// [copyWith] convenience function for [Device] modification.
+  ///
+  /// Passing [screenCornerRadius] alone also drops any [screenCorners], so
+  /// the new radius is the one drawn.
   Device copyWith({
     Size? size,
     double? devicePixelRatio,
@@ -503,6 +603,9 @@ class Device {
     DisplaySize? displaySize,
     DevicePlatform? platform,
     double? screenCornerRadius,
+    BorderRadius? screenCorners,
+    CameraCutout? camera,
+    StatusBarEdge? statusBarEdge,
     DeviceType? type,
   }) {
     return Device(
@@ -515,6 +618,13 @@ class Device {
       displaySize: displaySize ?? this.displaySize,
       platform: platform ?? this.platform,
       screenCornerRadius: screenCornerRadius ?? this.screenCornerRadius,
+      // A new uniform radius replaces per-corner radii it would otherwise
+      // be hidden behind, since screenCorners takes precedence.
+      screenCorners:
+          screenCorners ??
+          (screenCornerRadius == null ? this.screenCorners : null),
+      camera: camera ?? this.camera,
+      statusBarEdge: statusBarEdge ?? this.statusBarEdge,
       type: type ?? this.type,
     );
   }

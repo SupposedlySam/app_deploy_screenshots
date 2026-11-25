@@ -15,6 +15,7 @@ import 'capture_request.dart';
 import 'capture_session.dart';
 import 'image_primer.dart';
 import 'captured_screen.dart';
+import '../status_bar_area.dart';
 
 /// Pumps a custom amount before capture, e.g. a fixed duration for screens
 /// that never settle.
@@ -132,10 +133,10 @@ class ScreenCapturer {
         statusBarIconsFor(
           tester.binding.renderViews.first.debugLayer
               ?.find<SystemUiOverlayStyle>(
-                Offset(
-                  view.physicalSize.width / 2,
-                  device.safeArea.top * view.devicePixelRatio / 2,
-                ),
+                // The middle of the status bar, wherever the device has it.
+                (device.statusBarArea?.center ??
+                        Offset(device.size.width / 2, 0)) *
+                    view.devicePixelRatio,
               ),
           device,
         );

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' show ViewPadding;
 
 import 'package:app_deploy_screenshots/app_deploy_screenshots.dart';
 import 'package:flutter/material.dart';
@@ -128,4 +129,56 @@ void main() {
     expect(paddings['${Device.ipadProM4.size}'], Device.ipadProM4.safeArea);
     expect(Device.iphone16Pro.safeArea.top, 62);
   });
+
+  // With the keyboard down, a real phone reports viewPadding == padding.
+  // Only `padding` used to be set, so widgets reading viewPadding laid out as
+  // if the device had no notch or home indicator (reported by Flyby, 1.2.1).
+  testWidgets('applies the safe area as viewPadding too, and resets it', (
+    tester,
+  ) async {
+    final viewPaddings = <String, EdgeInsets>{};
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            viewPaddings['${MediaQuery.sizeOf(context)}'] =
+                MediaQuery.viewPaddingOf(context);
+            return const Scaffold();
+          },
+        ),
+      ),
+    );
+
+    await AppDeployScreenshots.byDevices(
+      tester,
+      'view_padding',
+      devices: devices,
+      customPump: fixedPump,
+      fileNameBuilder: (d) => '$root/${d.name}.view_padding.png',
+    );
+
+    for (final device in devices) {
+      expect(device.safeArea, isNot(EdgeInsets.zero), reason: device.name);
+      expect(
+        viewPaddings['${device.size}'],
+        device.safeArea,
+        reason: device.name,
+      );
+    }
+    expect(_edges(tester.view.viewPadding), EdgeInsets.zero);
+    expect(_edges(tester.view.padding), EdgeInsets.zero);
+  });
+
+  testWidgets('safeAreaTestValue sets padding and viewPadding', (tester) async {
+    addTearDown(tester.view.reset);
+    tester.view.safeAreaTestValue = const EdgeInsets.fromLTRB(1, 2, 3, 4);
+
+    const expected = EdgeInsets.fromLTRB(1, 2, 3, 4);
+    expect(_edges(tester.view.padding), expected);
+    expect(_edges(tester.view.viewPadding), expected);
+  });
 }
+
+/// `ViewPadding` has no value equality; compare its four edges.
+EdgeInsets _edges(ViewPadding p) =>
+    EdgeInsets.fromLTRB(p.left, p.top, p.right, p.bottom);

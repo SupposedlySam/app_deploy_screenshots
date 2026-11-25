@@ -199,50 +199,59 @@ final class DeviceGlow {
   int get hashCode => Object.hash(color, radius);
 }
 
-/// The camera cutout drawn over the top of the screen.
+/// The camera cutout drawn over the screen.
 @immutable
 final class ScreenCutout {
-  const ScreenCutout._(this._kind);
+  const ScreenCutout._(this._shape);
 
   /// No cutout.
-  static const ScreenCutout none = ScreenCutout._(CutoutShape.none);
+  static const ScreenCutout none = ScreenCutout._(CameraCutout.none);
 
-  /// Chosen from the device: a Dynamic Island on iPhones with a tall top
-  /// inset, a notch on older notched iPhones, a punch-hole on Android
-  /// phones, and nothing on tablets.
+  /// Chosen from the device: the `Device.camera` it declares, else a
+  /// Dynamic Island on iPhones with a tall top inset, a notch on older
+  /// notched iPhones, a punch-hole on Android phones, and nothing on
+  /// tablets.
   static const ScreenCutout auto = ScreenCutout._(null);
 
   /// A Dynamic Island pill.
-  static const ScreenCutout island = ScreenCutout._(CutoutShape.island);
+  static const ScreenCutout island = ScreenCutout._(CameraCutout.island);
 
   /// A notch across the top centre.
-  static const ScreenCutout notch = ScreenCutout._(CutoutShape.notch);
+  static const ScreenCutout notch = ScreenCutout._(CameraCutout.notch);
 
-  /// A round front camera hole.
-  static const ScreenCutout punchHole = ScreenCutout._(CutoutShape.punchHole);
+  /// A round front camera hole, centred at the top.
+  static const ScreenCutout punchHole = ScreenCutout._(
+    CameraCutout.centredHole,
+  );
 
-  final CutoutShape? _kind;
+  final CameraCutout? _shape;
 
-  /// The shape to draw on [device]. Not part of the public API.
+  /// The cutout to draw on [device]. Not part of the public API.
   @internal
-  CutoutShape shapeFor(Device device) {
-    final kind = _kind;
-    if (kind != null) return kind;
-    if (device.size.shortestSide >= 600) return CutoutShape.none;
-    if (device.platform == DevicePlatform.android) return CutoutShape.punchHole;
+  CameraCutout shapeFor(Device device) =>
+      _shape ?? device.camera ?? _guessFor(device);
+
+  // The guess used before devices could declare a camera, kept for every
+  // device that does not. It reads the top inset because that is all a
+  // Device had to say about its hardware.
+  static CameraCutout _guessFor(Device device) {
+    if (device.size.shortestSide >= 600) return CameraCutout.none;
+    if (device.platform == DevicePlatform.android) {
+      return CameraCutout.centredHole;
+    }
     final top = device.safeArea.top;
-    if (top >= 59) return CutoutShape.island;
-    if (top >= 44) return CutoutShape.notch;
-    return CutoutShape.none;
+    if (top >= 59) return CameraCutout.island;
+    if (top >= 44) return CameraCutout.notch;
+    return CameraCutout.none;
   }
 
   @override
-  String toString() => 'ScreenCutout.${_kind?.name ?? 'auto'}';
+  String toString() => switch (_shape) {
+    null => 'ScreenCutout.auto',
+    CameraCutout.centredHole => 'ScreenCutout.punchHole',
+    final shape => 'ScreenCutout.${shape.toString().split('.').last}',
+  };
 }
-
-/// The cutout shapes the package draws. Internal to the package.
-@internal
-enum CutoutShape { none, island, notch, punchHole }
 
 /// A part of the screenshot left out of the frame.
 @immutable
@@ -262,6 +271,11 @@ final class ScreenCrop {
 
   /// Leave out the status bar: the screen starts below the device's top
   /// safe-area inset. Most top listings hide the status bar this way.
+  ///
+  /// A crop only cuts the top and bottom, so a status bar down the side of
+  /// the screen (`StatusBarEdge.left` or `.right`, as on the iPhone Duo's
+  /// outer display) is kept and drawn. Cutting a column off the side would
+  /// also change the screenshot's size, which App Store Connect fixes.
   static const ScreenCrop belowStatusBar = ScreenCrop._(statusBar: true);
 
   /// Leave out the status bar and the home indicator area.
@@ -304,7 +318,8 @@ final class ScreenCrop {
   /// part of the public API.
   @internal
   bool hidesStatusBarOn(Device device) =>
-      _statusBar || (device.safeArea.top > 0 && _top >= device.safeArea.top);
+      device.statusBarEdge == StatusBarEdge.top &&
+      (_statusBar || (device.safeArea.top > 0 && _top >= device.safeArea.top));
 
   @override
   bool operator ==(Object other) =>
