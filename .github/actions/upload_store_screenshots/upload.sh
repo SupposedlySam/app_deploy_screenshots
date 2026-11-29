@@ -5,8 +5,13 @@
 # the README, so both use the same lanes (fastlane/Fastfile).
 #
 #   upload.sh --store <ios|android|both> [--fastlane-root <dir>]
+#             [--screenshots-dir <dir>] [--metadata-dir <dir>]
 #             [--app-identifier <bundle id>] [--ios-version <x.y.z>]
 #             [--package-name <package>] [--track <track>] [--upload]
+#
+# deliver reads <root>/screenshots/<locale>/ and supply reads
+# <root>/metadata/android/<locale>/images/, as OutputLayout.fastlane()
+# writes them. --screenshots-dir and --metadata-dir name other folders.
 #
 # Without --upload it only checks what would be uploaded, offline and with no
 # keys. Keys come from the environment, never from arguments, so they stay out
@@ -19,13 +24,13 @@
 # script when BUNDLE_PATH is unset. Cache that folder between runs.
 set -euo pipefail
 
-# Prints the comment above (lines 2-19), to stderr when it answers a mistake.
+# Prints the comment above (lines 2-24), to stderr when it answers a mistake.
 usage() {
   local code="${1:-64}"
   if ((code == 0)); then
-    sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'
   else
-    sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//' >&2
+    sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//' >&2
   fi
   exit "$code"
 }
@@ -37,6 +42,8 @@ fail() {
 
 store=""
 fastlane_root="fastlane"
+screenshots_dir=""
+metadata_dir=""
 app_identifier=""
 ios_version=""
 package_name=""
@@ -47,6 +54,8 @@ while (($#)); do
   case "$1" in
     --store) store="${2-}"; shift 2 ;;
     --fastlane-root) fastlane_root="${2-}"; shift 2 ;;
+    --screenshots-dir) screenshots_dir="${2-}"; shift 2 ;;
+    --metadata-dir) metadata_dir="${2-}"; shift 2 ;;
     --app-identifier) app_identifier="${2-}"; shift 2 ;;
     --ios-version) ios_version="${2-}"; shift 2 ;;
     --package-name) package_name="${2-}"; shift 2 ;;
@@ -64,9 +73,30 @@ case "$store" in
   *) fail "--store must be ios, android or both, not '$store'." ;;
 esac
 
-[[ -d "$fastlane_root" ]] ||
-  fail "there is no folder at '$fastlane_root' (from $PWD). Pass the root OutputLayout.fastlane() wrote to."
-root="$(cd "$fastlane_root" && pwd)"
+# An absolute path to an existing folder, given relative to where this runs.
+absolute_dir() {
+  [[ -d "$1" ]] || fail "there is no folder at '$1' (from $PWD). $2"
+  (cd "$1" && pwd)
+}
+
+# Each store's folder: the one named, or its place under the root. The root
+# must exist only when some store reads from it.
+for platform in "${platforms[@]}"; do
+  case "$platform" in
+    ios)
+      if [[ -n "$screenshots_dir" ]]; then
+        ios_path="$(absolute_dir "$screenshots_dir" "Pass the folder deliver uploads from as --screenshots-dir.")"
+      else
+        ios_path="$(absolute_dir "$fastlane_root" "Pass the root OutputLayout.fastlane() wrote to.")/screenshots"
+      fi ;;
+    android)
+      if [[ -n "$metadata_dir" ]]; then
+        android_path="$(absolute_dir "$metadata_dir" "Pass the folder supply uploads from as --metadata-dir.")"
+      else
+        android_path="$(absolute_dir "$fastlane_root" "Pass the root OutputLayout.fastlane() wrote to.")/metadata/android"
+      fi ;;
+  esac
+done
 
 # Refuse a missing option before anything is uploaded, so 'both' never
 # uploads to one store and then stops on the other.
@@ -95,8 +125,8 @@ lane() { bundle exec fastlane "$@"; }
 
 for platform in "${platforms[@]}"; do
   case "$platform" in
-    ios) lane ios check path:"$root/screenshots" ;;
-    android) lane android check path:"$root/metadata/android" ;;
+    ios) lane ios check path:"$ios_path" ;;
+    android) lane android check path:"$android_path" ;;
   esac
 done
 
@@ -107,7 +137,7 @@ fi
 
 for platform in "${platforms[@]}"; do
   case "$platform" in
-    ios) lane ios upload path:"$root/screenshots" app_identifier:"$app_identifier" version:"$ios_version" ;;
-    android) lane android upload path:"$root/metadata/android" package_name:"$package_name" track:"$track" ;;
+    ios) lane ios upload path:"$ios_path" app_identifier:"$app_identifier" version:"$ios_version" ;;
+    android) lane android upload path:"$android_path" package_name:"$package_name" track:"$track" ;;
   esac
 done

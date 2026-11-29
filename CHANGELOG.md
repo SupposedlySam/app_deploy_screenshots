@@ -1,3 +1,9 @@
+## 1.3.0+2
+
+The package is unchanged; the README and the `v1` action are updated.
+
+- feat: the `upload_store_screenshots` action takes `screenshots_dir` and `metadata_dir` (`upload.sh --screenshots-dir`, `--metadata-dir`), for screenshots kept in folders other than `OutputLayout.fastlane()`'s. Asked for by Gravity Brew, whose own lane stages into `ios/` and `android/`.
+
 ## 1.3.0+1
 
 Upload from CI with your own keys. The package itself is unchanged: this release only updates the README. The action and workflows are used from GitHub, at the `v1` tag.
