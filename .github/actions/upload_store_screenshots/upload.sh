@@ -14,15 +14,18 @@
 #   iOS:     APP_STORE_CONNECT_KEY_IDENTIFIER, APP_STORE_CONNECT_ISSUER_ID,
 #            APP_STORE_CONNECT_PRIVATE_KEY (the .p8 file's contents)
 #   Android: GCLOUD_SERVICE_ACCOUNT_CREDENTIALS (the service account JSON)
+#
+# fastlane installs into BUNDLE_PATH, or into vendor/bundle beside this
+# script when BUNDLE_PATH is unset. Cache that folder between runs.
 set -euo pipefail
 
-# Prints the comment above (lines 2-16), to stderr when it answers a mistake.
+# Prints the comment above (lines 2-19), to stderr when it answers a mistake.
 usage() {
   local code="${1:-64}"
   if ((code == 0)); then
-    sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'
   else
-    sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//' >&2
+    sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//' >&2
   fi
   exit "$code"
 }
@@ -78,6 +81,10 @@ fi
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export BUNDLE_GEMFILE="$here/Gemfile"
+# Without a path, bundler installs into the system gems, which needs root on
+# a stock macOS Ruby and is cached by no CI (reported by Flyby). vendor/bundle
+# beside the Gemfile is where the action's setup-ruby caches it.
+export BUNDLE_PATH="${BUNDLE_PATH:-$here/vendor/bundle}"
 export LC_ALL="${LC_ALL:-en_US.UTF-8}" LANG="${LANG:-en_US.UTF-8}"
 export FASTLANE_SKIP_UPDATE_CHECK=1 FASTLANE_HIDE_CHANGELOG=1
 bundle check >/dev/null 2>&1 || bundle install --jobs 4 --retry 3

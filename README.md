@@ -492,6 +492,8 @@ What it changes:
 - **Google Play**: it replaces the listing's screenshots, which go live after Google's review. supply also needs a release on some track, though it changes nothing there. That track defaults to `production`; for an app only on internal testing, set `android_track: internal`.
 - `dry_run: "true"` checks the screenshots and uploads nothing.
 
+The check prints each App Store set by the size it takes and by deliver's name for it, such as `iPhone 6.9" (APP_IPHONE_67)` and `iPad 13" (APP_IPAD_PRO_3GEN_129)`. deliver's names come from the first device each set was made for, so a 6.9" screenshot goes in `APP_IPHONE_67`.
+
 The action runs the fastlane version pinned in its own `Gemfile.lock`, so your app needs no Gemfile or Fastfile. It retries a known App Store Connect error after deleting old screenshots ("Failed verification of all screenshots deleted"), up to three times, 30 seconds apart.
 
 ### Codemagic
@@ -506,10 +508,14 @@ workflows:
     environment:
       flutter: stable
       groups: [app_store_keys, google_play_keys]   # your groups
+    cache:
+      cache_paths:
+        - $HOME/.upload_store_screenshots_gems
     scripts:
       - flutter test test/store_screenshots_test.dart
       - git clone --depth 1 --branch v1 https://github.com/SupposedlySam/app_deploy_screenshots.git "$CM_BUILD_DIR/.upload"
       - >-
+        BUNDLE_PATH="$HOME/.upload_store_screenshots_gems"
         "$CM_BUILD_DIR/.upload/.github/actions/upload_store_screenshots/upload.sh"
         --store both --fastlane-root fastlane
         --app-identifier com.example.app --package-name com.example.app
@@ -517,6 +523,8 @@ workflows:
 ```
 
 Leave off `--upload` for a dry run. `upload.sh --help` lists the options. The script also runs on your own machine with the keys in its environment.
+
+The script installs fastlane into `BUNDLE_PATH`, or into `vendor/bundle` beside itself when that is unset, never into the system gems. The example keeps it in a cached folder outside the clone, because `git clone` refuses a folder that already has files in it. On GitHub, the action caches it for you.
 
 ## Review
 

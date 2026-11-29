@@ -23,6 +23,36 @@ SUPPLY_SCREENSHOT_FOLDERS = %w[
   tvScreenshots wearScreenshots
 ].freeze
 
+# Readable names for deliver's display types, by the size the set takes
+# today. deliver's own (Deliver::AppScreenshot::FORMATTED_NAMES) name the
+# first device each set was made for, such as "iPhone 14 Pro Max" for the
+# set 6.9" screenshots go in. Mirrors AppStoreDisplay in the package
+# (lib/src/output/app_store_display.dart).
+DISPLAY_TYPE_NAMES = {
+  "APP_IPHONE_67" => 'iPhone 6.9"',
+  "APP_IPHONE_65" => 'iPhone 6.5"',
+  "APP_IPHONE_61" => 'iPhone 6.3"',
+  "APP_IPHONE_58" => 'iPhone 6.1"',
+  "APP_IPHONE_55" => 'iPhone 5.5"',
+  "APP_IPHONE_47" => 'iPhone 4.7"',
+  "APP_IPHONE_40" => 'iPhone 4"',
+  "APP_IPHONE_35" => 'iPhone 3.5"',
+  "APP_IPHONE_DUO" => "iPhone Duo",
+  "APP_IPAD_97" => 'iPad 9.7"',
+  "APP_IPAD_105" => 'iPad 10.5"',
+  "APP_IPAD_PRO_3GEN_11" => 'iPad 11"',
+  "APP_IPAD_PRO_129" => 'iPad Pro 12.9" (2nd generation)',
+  "APP_IPAD_PRO_3GEN_129" => 'iPad 13"',
+  "APP_DESKTOP" => "Mac",
+  "APP_WATCH_SERIES_3" => "Apple Watch Series 3",
+  "APP_WATCH_SERIES_4" => "Apple Watch Series 4",
+  "APP_WATCH_SERIES_7" => "Apple Watch Series 7",
+  "APP_WATCH_SERIES_10" => "Apple Watch Series 10",
+  "APP_WATCH_ULTRA" => "Apple Watch Ultra",
+  "APP_APPLE_TV" => "Apple TV",
+  "APP_APPLE_VISION_PRO" => "Apple Vision Pro",
+}.freeze
+
 # The value of a required option or environment variable, or a clear error
 # naming it. GitHub passes a secret that was never set as an empty string,
 # so empty counts as missing: an upload must not start on a blank key.
@@ -51,7 +81,8 @@ platform :ios do
     shots = Deliver::Loader.load_app_screenshots(path, false)
     UI.user_error!("deliver found no screenshots in #{path}.") if shots.empty?
     shots.group_by(&:display_type).each do |type, group|
-      UI.success("#{type}: #{group.count} (#{group.map(&:language).uniq.sort.join(", ")})")
+      name = DISPLAY_TYPE_NAMES.fetch(type.to_s, type.to_s)
+      UI.success("#{name} (#{type}): #{group.count} (#{group.map(&:language).uniq.sort.join(", ")})")
     end
   end
 
