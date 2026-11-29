@@ -1,0 +1,5 @@
+source "https://rubygems.org"
+
+# fastlane for the lanes in fastlane/Fastfile. Gemfile.lock pins the exact
+# version every CI installs; update both together (bundle update fastlane).
+gem "fastlane", "~> 2.242"

@@ -1,0 +1,8 @@
+# Written by fastlane each time a lane runs here.
+fastlane/report.xml
+fastlane/README.md
+
+# Where upload.sh installs fastlane when BUNDLE_PATH is unset, and bundler's
+# own settings.
+vendor/
+.bundle/

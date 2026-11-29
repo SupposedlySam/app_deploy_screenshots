@@ -1,3 +1,15 @@
+# Renders the screenshots in a caller's repository and keeps them as an
+# artifact. Call it from a workflow of your own:
+#
+#   jobs:
+#     screenshots:
+#       uses: SupposedlySam/app_deploy_screenshots/.github/workflows/app_deploy_screenshots.yml@v1
+#       with:
+#         test_arguments: test/store_screenshots_test.dart
+#         output_directory: fastlane
+#
+# To upload them, download the artifact in a later job and run the
+# upload_store_screenshots action (see the README's "Upload from CI").
 name: App Deploy Screenshots
 
 on:
@@ -23,20 +35,43 @@ on:
         required: false
         type: string
         default: "."
+      test_arguments:
+        description: What follows `flutter test`, e.g. the screenshot test's path.
+        required: false
+        type: string
+        default: "--tags app_deploy_screenshots"
+      output_directory:
+        description: >-
+          The folder the tests write, relative to working_directory: the
+          OutputLayout's root. `fastlane` for OutputLayout.fastlane().
+        required: false
+        type: string
+        default: "app_deploy_screenshots"
+      artifact_name:
+        required: false
+        type: string
+        default: "app-screenshots"
     secrets:
       ssh_key:
         required: false
-
+    outputs:
+      screenshots_generated:
+        description: "'true' when the tests wrote at least one PNG."
+        value: ${{ jobs.generate-screenshots.outputs.screenshots_generated }}
 
 jobs:
   generate-screenshots:
     defaults:
       run:
-        working-directory: ${{inputs.working_directory}}
+        working-directory: ${{ inputs.working_directory }}
 
-    runs-on: ${{inputs.runs_on}}
+    runs-on: ${{ inputs.runs_on }}
     outputs:
       screenshots_generated: ${{ steps.check_screenshots.outputs.files_exist }}
+
+    env:
+      TEST_ARGUMENTS: ${{ inputs.test_arguments }}
+      OUTPUT_DIRECTORY: ${{ inputs.output_directory }}
 
     steps:
       - name: 📚 Git Checkout
@@ -45,50 +80,48 @@ jobs:
       - name: 🐦 Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: ${{inputs.flutter_version}}
-          channel: ${{inputs.flutter_channel}}
+          flutter-version: ${{ inputs.flutter_version }}
+          channel: ${{ inputs.flutter_channel }}
           cache: true
           cache-key: flutter-:os:-:channel:-:version:-:arch:-:hash:-${{ hashFiles('**/pubspec.lock') }}
 
       - name: 🤫 Set SSH Key
         env:
-          ssh_key: ${{secrets.ssh_key}}
+          ssh_key: ${{ secrets.ssh_key }}
         if: env.ssh_key != null
         uses: webfactory/ssh-agent@v0.9.0
         with:
-          ssh-private-key: ${{secrets.ssh_key}}
+          ssh-private-key: ${{ secrets.ssh_key }}
 
       - name: Install Dependencies
         run: flutter pub get
 
       - name: ⚙️ Run Setup
-        if: "${{inputs.setup != ''}}"
-        run: ${{inputs.setup}}
+        if: ${{ inputs.setup != '' }}
+        run: ${{ inputs.setup }}
 
       - name: Generate App Deploy Screenshots
-        run: flutter test --tags app_deploy_screenshots
+        run: |
+          # Word splitting is wanted: the input holds several arguments.
+          # shellcheck disable=SC2086
+          flutter test $TEST_ARGUMENTS
 
       - name: Check Screenshots Generated
         id: check_screenshots
         run: |
-          if [ -n "$(find . -path './app_deploy_screenshots/**/*.png' -type f)" ]; then
-            echo "files_exist=true" >> $GITHUB_OUTPUT
+          if [ -d "$OUTPUT_DIRECTORY" ] && [ -n "$(find "$OUTPUT_DIRECTORY" -name '*.png' -type f -print -quit)" ]; then
+            echo "files_exist=true" >> "$GITHUB_OUTPUT"
           else
-            echo "files_exist=false" >> $GITHUB_OUTPUT
+            echo "files_exist=false" >> "$GITHUB_OUTPUT"
           fi
 
+      # The whole folder, so the artifact keeps the layout the upload reads
+      # (a wildcard would root it at the files' deepest common folder).
+      # upload-artifact ignores defaults.run, hence the working directory.
       - name: Upload Screenshots Artifact
         if: steps.check_screenshots.outputs.files_exist == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: app-screenshots
-          path: app_deploy_screenshots/**/*.png
+          name: ${{ inputs.artifact_name }}
+          path: ${{ inputs.working_directory }}/${{ inputs.output_directory }}
           retention-days: 1
-
-  # New job that calls the upload workflow
-  upload:
-    needs: generate-screenshots
-    if: needs.generate-screenshots.outputs.screenshots_generated == 'true'
-    uses: ./.github/workflows/upload_screenshots.yml
-
-      

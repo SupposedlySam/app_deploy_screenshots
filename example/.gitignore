@@ -2,3 +2,6 @@
 build/
 pubspec.lock
 app_deploy_screenshots/
+# Written by test/fastlane_listing_test.dart.
+fastlane/screenshots/
+fastlane/metadata/

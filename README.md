@@ -16,7 +16,7 @@ Every image in this README was rendered by the [example app](example/)'s tests. 
 - 🧩 **Slides from widgets**: posters, two phones side by side, and panoramas that run across several slides, laid out with ordinary Flutter
 - 🔦 **Annotations**: lift, spotlight, callout or magnify a widget, found by `Finder` so they follow it on every device
 - 🌗 **Variants**: light, dark and every locale, right to left included
-- 🚀 **fastlane-ready**: written straight into the folders `deliver` and `supply` upload from, checked before anything is captured
+- 🚀 **fastlane-ready**: written straight into the folders `deliver` and `supply` upload from, checked before anything is captured, with an action that uploads them from CI using your own keys
 - 🗂️ **Review**: a contact sheet per device, a `manifest.json`, and a check for Google Play's 20% text guidance
 
 ## Installation
@@ -440,6 +440,91 @@ fastlane/
 - Both tools upload every file in a folder, in name order. So, before anything is captured, it's an error to put two variants in one folder (light and dark of one locale), two devices in one upload slot, or a locale the store doesn't list. `localeFolder:` names a folder yourself, and `defaultLocale:` is the folder for variants without a locale (it only names the folder; give the variants a locale to render in another language).
 - Some slots take several sizes: the 6.9" set takes 1260 × 2736, 1290 × 2796 and 1320 × 2868, and the iPhone Duo set takes both displays. When two of your devices land in one set, or a device's size fits no set, a warning names them. It doesn't throw, because a Duo listing that shows both displays is a fair choice.
 - supply has no Chromebook folder, so write Chromebook screenshots with `OutputLayout.folders()`.
+
+## Upload from CI
+
+This repository ships an action that uploads what `OutputLayout.fastlane()` wrote. It uses your own store keys, and uploads only the screenshots: no builds, no metadata, never a review submission. It checks every file before uploading anything, offline, using deliver's own rules for which App Store set each screenshot goes in. A dry run does only that check and needs no keys.
+
+```yaml
+# .github/workflows/store_screenshots.yml
+name: Store screenshots
+on: workflow_dispatch
+
+jobs:
+  screenshots:
+    uses: SupposedlySam/app_deploy_screenshots/.github/workflows/app_deploy_screenshots.yml@v1
+    with:
+      test_arguments: test/store_screenshots_test.dart
+      output_directory: fastlane
+
+  upload:
+    needs: screenshots
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-screenshots
+          path: fastlane
+      - uses: SupposedlySam/app_deploy_screenshots/.github/actions/upload_store_screenshots@v1
+        with:
+          store: both                       # ios, android or both
+          app_identifier: com.example.app   # iOS bundle id
+          package_name: com.example.app     # Android package
+          app_store_connect_key_identifier: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
+          app_store_connect_issuer_id: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          app_store_connect_private_key: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+          gcloud_service_account_credentials: ${{ secrets.GCLOUD_SERVICE_ACCOUNT_CREDENTIALS }}
+```
+
+Already render the screenshots in a job of your own? Keep it, and add the action as its last step.
+
+`@v1` follows the newest 1.x of the action and workflow, without breaking changes. To freeze it, pin a commit SHA instead.
+
+The keys:
+
+- **App Store**: an [App Store Connect API key](https://appstoreconnect.apple.com/access/integrations/api) with the App Manager role. Pass its Key ID, its Issuer ID and the contents of its `.p8` file.
+- **Google Play**: a [service account](https://developers.google.com/android-publisher/getting_started) with permission to edit the store listing. Pass its JSON key.
+
+What it changes:
+
+- **App Store**: it replaces the screenshots on the version being prepared ("Prepare for Submission"), so they go live with that release. With no version being prepared, the upload fails without touching the live listing. `ios_version: 2.3.0` puts them on that version instead: deliver creates it if none is being prepared, and renames the one being prepared if there is one.
+- **Google Play**: it replaces the listing's screenshots, which go live after Google's review. supply also needs a release on some track, though it changes nothing there. That track defaults to `production`; for an app only on internal testing, set `android_track: internal`.
+- `dry_run: "true"` checks the screenshots and uploads nothing.
+
+The check prints each App Store set by the size it takes and by deliver's name for it, such as `iPhone 6.9" (APP_IPHONE_67)` and `iPad 13" (APP_IPAD_PRO_3GEN_129)`. deliver's names come from the first device each set was made for, so a 6.9" screenshot goes in `APP_IPHONE_67`.
+
+The action runs the fastlane version pinned in its own `Gemfile.lock`, so your app needs no Gemfile or Fastfile. It retries a known App Store Connect error after deleting old screenshots ("Failed verification of all screenshots deleted"), up to three times, 30 seconds apart.
+
+### Codemagic
+
+The secret names above are the ones Codemagic gives these keys, so a Codemagic environment group works as it is. Run the same script the action runs:
+
+```yaml
+# codemagic.yaml
+workflows:
+  store-screenshots:
+    instance_type: mac_mini_m2
+    environment:
+      flutter: stable
+      groups: [app_store_keys, google_play_keys]   # your groups
+    cache:
+      cache_paths:
+        - $HOME/.upload_store_screenshots_gems
+    scripts:
+      - flutter test test/store_screenshots_test.dart
+      - git clone --depth 1 --branch v1 https://github.com/SupposedlySam/app_deploy_screenshots.git "$CM_BUILD_DIR/.upload"
+      - >-
+        BUNDLE_PATH="$HOME/.upload_store_screenshots_gems"
+        "$CM_BUILD_DIR/.upload/.github/actions/upload_store_screenshots/upload.sh"
+        --store both --fastlane-root fastlane
+        --app-identifier com.example.app --package-name com.example.app
+        --upload
+```
+
+Leave off `--upload` for a dry run. `upload.sh --help` lists the options. The script also runs on your own machine with the keys in its environment.
+
+The script installs fastlane into `BUNDLE_PATH`, or into `vendor/bundle` beside itself when that is unset, never into the system gems. The example keeps it in a cached folder outside the clone, because `git clone` refuses a folder that already has files in it. On GitHub, the action caches it for you.
 
 ## Review
 

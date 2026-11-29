@@ -1,3 +1,11 @@
+## 1.3.0+1
+
+Upload from CI with your own keys. The package itself is unchanged: this release only updates the README. The action and workflows are used from GitHub, at the `v1` tag.
+
+- feat: the `upload_store_screenshots` GitHub Action uploads what `OutputLayout.fastlane()` wrote, to the App Store, Google Play or both. It checks every file offline first; a dry run does only that. Screenshots only, never a review submission, and it retries App Store Connect's "Failed verification of all screenshots deleted". Its `upload.sh` runs the same lanes on Codemagic or locally, with Codemagic's names for the keys. See "Upload from CI" in the README. The check names each App Store set by its size as well as deliver's name (`iPhone 6.9" (APP_IPHONE_67)`), and fastlane installs into `BUNDLE_PATH`, or `vendor/bundle` beside the script, never the system gems.
+- feat: the `app_deploy_screenshots.yml` workflow takes `test_arguments`, `output_directory` and `artifact_name`, and outputs `screenshots_generated`. The artifact keeps the folder layout, and honours `working_directory`.
+- fix: `app_deploy_screenshots.yml` no longer starts the old `upload_screenshots.yml`, which is removed. It took no keys or app identifier and copied files named after an old example app, so it could not upload for any app. Use the action instead.
+
 ## 1.3.0
 
 iPhone Duo support (#2). Everything written for 1.2 keeps working, and existing tests write the same files.
