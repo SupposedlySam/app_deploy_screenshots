@@ -44,6 +44,23 @@ jobs:
           working_directory: example
           dry_run: "true"
 
+      # The same screenshots, moved to folders of the app's own choosing,
+      # with no fastlane root at all.
+      - name: Move the screenshots out of the fastlane layout
+        run: |
+          mkdir -p example/store
+          mv example/fastlane/screenshots example/store/ios
+          mv example/fastlane/metadata/android example/store/android
+          rm -r example/fastlane
+
+      - uses: ./.github/actions/upload_store_screenshots
+        with:
+          store: both
+          working_directory: example
+          screenshots_dir: store/ios
+          metadata_dir: store/android
+          dry_run: "true"
+
   # A run that renders nothing must fail, not skip the check and pass.
   rendered:
     needs: screenshots

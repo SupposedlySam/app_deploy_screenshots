@@ -477,7 +477,7 @@ jobs:
           gcloud_service_account_credentials: ${{ secrets.GCLOUD_SERVICE_ACCOUNT_CREDENTIALS }}
 ```
 
-Already render the screenshots in a job of your own? Keep it, and add the action as its last step.
+Already render the screenshots in a job of your own? Keep it, and add the action as its last step. If your screenshots aren't in `OutputLayout.fastlane()`'s folders, set `screenshots_dir` to the folder deliver uploads from (one folder per locale) and `metadata_dir` to the one supply uploads from (`<locale>/images/phoneScreenshots` and the like).
 
 `@v1` follows the newest 1.x of the action and workflow, without breaking changes. To freeze it, pin a commit SHA instead.
 

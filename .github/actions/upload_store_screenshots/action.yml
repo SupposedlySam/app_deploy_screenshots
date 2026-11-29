@@ -13,8 +13,20 @@ inputs:
     description: >-
       The root OutputLayout.fastlane() wrote to, relative to
       working_directory. Screenshots are read from <root>/screenshots and
-      <root>/metadata/android.
+      <root>/metadata/android, unless screenshots_dir or metadata_dir names
+      another folder.
     default: fastlane
+  screenshots_dir:
+    description: >-
+      Optional. The folder deliver uploads from, holding one folder per
+      locale, relative to working_directory. Empty: <fastlane_root>/screenshots.
+    default: ""
+  metadata_dir:
+    description: >-
+      Optional. The folder supply uploads from, holding
+      <locale>/images/phoneScreenshots and the like, relative to
+      working_directory. Empty: <fastlane_root>/metadata/android.
+    default: ""
   working_directory:
     description: The app's folder, relative to the repository.
     default: .
@@ -75,6 +87,8 @@ runs:
         # into the command, so no value can change what the shell runs.
         STORE: ${{ inputs.store }}
         FASTLANE_ROOT: ${{ inputs.fastlane_root }}
+        SCREENSHOTS_DIR: ${{ inputs.screenshots_dir }}
+        METADATA_DIR: ${{ inputs.metadata_dir }}
         DRY_RUN: ${{ inputs.dry_run }}
         APP_IDENTIFIER: ${{ inputs.app_identifier }}
         IOS_VERSION: ${{ inputs.ios_version }}
@@ -94,6 +108,8 @@ runs:
         "$ACTION_PATH/upload.sh" \
           --store "$STORE" \
           --fastlane-root "$FASTLANE_ROOT" \
+          --screenshots-dir "$SCREENSHOTS_DIR" \
+          --metadata-dir "$METADATA_DIR" \
           --app-identifier "$APP_IDENTIFIER" \
           --ios-version "$IOS_VERSION" \
           --package-name "$PACKAGE_NAME" \

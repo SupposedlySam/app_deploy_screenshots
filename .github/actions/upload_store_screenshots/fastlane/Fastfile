@@ -67,7 +67,8 @@ def directory(path, what)
   unless File.directory?(path)
     UI.user_error!(
       "There is no #{what} folder at #{path}. Write the screenshots with " \
-      "OutputLayout.fastlane() and pass its root as fastlane_root.",
+      "OutputLayout.fastlane() and pass its root as fastlane_root, or name " \
+      "the folder with screenshots_dir or metadata_dir.",
     )
   end
   path
