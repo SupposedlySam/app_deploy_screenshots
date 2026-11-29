@@ -1,6 +1,6 @@
-## 1.4.0
+## 1.3.0+1
 
-Upload from CI with your own keys. No Dart API changes: tests written for 1.3 write the same files.
+Upload from CI with your own keys. The package itself is unchanged: this release only updates the README. The action and workflows are used from GitHub, at the `v1` tag.
 
 - feat: the `upload_store_screenshots` GitHub Action uploads what `OutputLayout.fastlane()` wrote, to the App Store, Google Play or both. It checks every file offline first; a dry run does only that. Screenshots only, never a review submission, and it retries App Store Connect's "Failed verification of all screenshots deleted". Its `upload.sh` runs the same lanes on Codemagic or locally, with Codemagic's names for the keys. See "Upload from CI" in the README.
 - feat: the `app_deploy_screenshots.yml` workflow takes `test_arguments`, `output_directory` and `artifact_name`, and outputs `screenshots_generated`. The artifact keeps the folder layout, and honours `working_directory`.

@@ -3,7 +3,7 @@
 #
 #   jobs:
 #     screenshots:
-#       uses: SupposedlySam/app_deploy_screenshots/.github/workflows/app_deploy_screenshots.yml@<tag>
+#       uses: SupposedlySam/app_deploy_screenshots/.github/workflows/app_deploy_screenshots.yml@v1
 #       with:
 #         test_arguments: test/store_screenshots_test.dart
 #         output_directory: fastlane

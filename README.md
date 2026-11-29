@@ -23,7 +23,7 @@ Every image in this README was rendered by the [example app](example/)'s tests. 
 
 ```yaml
 dev_dependencies:
-  app_deploy_screenshots: ^1.4.0
+  app_deploy_screenshots: ^1.3.0
 ```
 
 Upgrading from an earlier 1.x? Your tests keep working as they are. A few 1.x options are deprecated in favour of new ones and will be removed in 2.0; see [Moving off deprecated options](#moving-off-deprecated-options).
@@ -452,7 +452,7 @@ on: workflow_dispatch
 
 jobs:
   screenshots:
-    uses: SupposedlySam/app_deploy_screenshots/.github/workflows/app_deploy_screenshots.yml@v1.4.0
+    uses: SupposedlySam/app_deploy_screenshots/.github/workflows/app_deploy_screenshots.yml@v1
     with:
       test_arguments: test/store_screenshots_test.dart
       output_directory: fastlane
@@ -466,7 +466,7 @@ jobs:
         with:
           name: app-screenshots
           path: fastlane
-      - uses: SupposedlySam/app_deploy_screenshots/.github/actions/upload_store_screenshots@v1.4.0
+      - uses: SupposedlySam/app_deploy_screenshots/.github/actions/upload_store_screenshots@v1
         with:
           store: both                       # ios, android or both
           app_identifier: com.example.app   # iOS bundle id
@@ -478,6 +478,8 @@ jobs:
 ```
 
 Already render the screenshots in a job of your own? Keep it, and add the action as its last step.
+
+`@v1` follows the newest 1.x of the action and workflow, without breaking changes. To freeze it, pin a commit SHA instead.
 
 The keys:
 
@@ -506,7 +508,7 @@ workflows:
       groups: [app_store_keys, google_play_keys]   # your groups
     scripts:
       - flutter test test/store_screenshots_test.dart
-      - git clone --depth 1 --branch v1.4.0 https://github.com/SupposedlySam/app_deploy_screenshots.git "$CM_BUILD_DIR/.upload"
+      - git clone --depth 1 --branch v1 https://github.com/SupposedlySam/app_deploy_screenshots.git "$CM_BUILD_DIR/.upload"
       - >-
         "$CM_BUILD_DIR/.upload/.github/actions/upload_store_screenshots/upload.sh"
         --store both --fastlane-root fastlane
