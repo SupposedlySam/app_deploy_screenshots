@@ -1,0 +1,3 @@
+# Written by fastlane each time a lane runs here.
+fastlane/report.xml
+fastlane/README.md
