@@ -1,0 +1,101 @@
+name: Upload store screenshots
+description: >-
+  Checks, then uploads, the App Store and Google Play screenshots that
+  app_deploy_screenshots wrote with OutputLayout.fastlane(). Screenshots
+  only: no builds, no metadata, never a review submission. Bring your own
+  keys.
+
+inputs:
+  store:
+    description: "Which store to upload to: ios, android or both."
+    required: true
+  fastlane_root:
+    description: >-
+      The root OutputLayout.fastlane() wrote to, relative to
+      working_directory. Screenshots are read from <root>/screenshots and
+      <root>/metadata/android.
+    default: fastlane
+  working_directory:
+    description: The app's folder, relative to the repository.
+    default: .
+  dry_run:
+    description: >-
+      'true' checks what would upload (offline, no keys needed) and uploads
+      nothing.
+    default: "false"
+  app_identifier:
+    description: The iOS bundle id. Required to upload to the App Store.
+    default: ""
+  ios_version:
+    description: >-
+      Optional. The App Store version to put the screenshots on, e.g. 2.3.0.
+      Created if no version is being prepared; renames the one being
+      prepared if there is. Empty: the version already being prepared.
+    default: ""
+  package_name:
+    description: The Android package name. Required to upload to Google Play.
+    default: ""
+  android_track:
+    description: >-
+      A Google Play track that has a release. supply needs one even though it
+      changes nothing on it; use internal for an app only on internal testing.
+    default: production
+  app_store_connect_key_identifier:
+    description: The App Store Connect API key's Key ID.
+    default: ""
+  app_store_connect_issuer_id:
+    description: The App Store Connect API key's Issuer ID.
+    default: ""
+  app_store_connect_private_key:
+    description: The contents of the App Store Connect API key's .p8 file.
+    default: ""
+  gcloud_service_account_credentials:
+    description: The Google Play service account's JSON key.
+    default: ""
+  ruby_version:
+    description: The Ruby fastlane runs on.
+    default: "3.4"
+
+runs:
+  using: composite
+  steps:
+    # Installs the fastlane version pinned in this action's Gemfile.lock,
+    # cached between runs. The app's own Gemfile, if any, is not used.
+    - uses: ruby/setup-ruby@v1
+      with:
+        ruby-version: ${{ inputs.ruby_version }}
+        bundler-cache: true
+        working-directory: ${{ github.action_path }}
+
+    - name: Upload store screenshots
+      shell: bash
+      working-directory: ${{ inputs.working_directory }}
+      env:
+        # Inputs reach the script through the environment, never interpolated
+        # into the command, so no value can change what the shell runs.
+        STORE: ${{ inputs.store }}
+        FASTLANE_ROOT: ${{ inputs.fastlane_root }}
+        DRY_RUN: ${{ inputs.dry_run }}
+        APP_IDENTIFIER: ${{ inputs.app_identifier }}
+        IOS_VERSION: ${{ inputs.ios_version }}
+        PACKAGE_NAME: ${{ inputs.package_name }}
+        ANDROID_TRACK: ${{ inputs.android_track }}
+        APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ inputs.app_store_connect_key_identifier }}
+        APP_STORE_CONNECT_ISSUER_ID: ${{ inputs.app_store_connect_issuer_id }}
+        APP_STORE_CONNECT_PRIVATE_KEY: ${{ inputs.app_store_connect_private_key }}
+        GCLOUD_SERVICE_ACCOUNT_CREDENTIALS: ${{ inputs.gcloud_service_account_credentials }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        case "$DRY_RUN" in
+          true) upload=() ;;
+          false) upload=(--upload) ;;
+          *) echo "dry_run must be 'true' or 'false', not '$DRY_RUN'." >&2; exit 1 ;;
+        esac
+        "$ACTION_PATH/upload.sh" \
+          --store "$STORE" \
+          --fastlane-root "$FASTLANE_ROOT" \
+          --app-identifier "$APP_IDENTIFIER" \
+          --ios-version "$IOS_VERSION" \
+          --package-name "$PACKAGE_NAME" \
+          --track "$ANDROID_TRACK" \
+          "${upload[@]}"

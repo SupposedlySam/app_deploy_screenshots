@@ -1,0 +1,56 @@
+# Runs the path a consumer takes, end to end, on GitHub's own runners: the
+# generate workflow renders the example app in the fastlane layout, then the
+# upload action checks it as deliver and supply would read it. A dry run, so
+# it needs no keys and uploads nothing.
+name: Upload dry run
+
+on:
+  pull_request:
+    paths:
+      - ".github/**"
+      - "lib/**"
+      - "example/**"
+  push:
+    branches: [main]
+    paths:
+      - ".github/**"
+      - "lib/**"
+      - "example/**"
+  workflow_dispatch:
+
+jobs:
+  screenshots:
+    uses: ./.github/workflows/app_deploy_screenshots.yml
+    with:
+      working_directory: example
+      test_arguments: test/fastlane_listing_test.dart
+      output_directory: fastlane
+
+  dry-run:
+    needs: screenshots
+    if: needs.screenshots.outputs.screenshots_generated == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-screenshots
+          path: example/fastlane
+
+      - uses: ./.github/actions/upload_store_screenshots
+        with:
+          store: both
+          working_directory: example
+          dry_run: "true"
+
+  # A run that renders nothing must fail, not skip the check and pass.
+  rendered:
+    needs: screenshots
+    runs-on: ubuntu-latest
+    steps:
+      - name: Screenshots were rendered
+        env:
+          GENERATED: ${{ needs.screenshots.outputs.screenshots_generated }}
+        run: |
+          [ "$GENERATED" = "true" ] || { echo "The example rendered no screenshots."; exit 1; }

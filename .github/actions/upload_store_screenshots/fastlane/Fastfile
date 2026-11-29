@@ -1,0 +1,136 @@
+# Checks and uploads store screenshots written by OutputLayout.fastlane().
+# Screenshots only: no builds, no metadata, never a review submission.
+#
+# Run through upload.sh beside this folder, which the GitHub Action and the
+# Codemagic example both call, so every CI runs these same lanes. Each lane
+# takes absolute paths, because fastlane runs from this folder, not from the
+# app's.
+#
+# The keys come from the environment, under the names Codemagic gives them,
+# so a Codemagic environment group works without renaming anything:
+#   APP_STORE_CONNECT_KEY_IDENTIFIER, APP_STORE_CONNECT_ISSUER_ID,
+#   APP_STORE_CONNECT_PRIVATE_KEY, GCLOUD_SERVICE_ACCOUNT_CREDENTIALS.
+#
+# Adapted from the lanes of two apps that use this package, Flyby (whose
+# GitHub Actions upload has run against its real listings) and Gravity Brew.
+
+opt_out_usage
+skip_docs
+
+# The folders supply uploads from, under metadata/android/<locale>/images/.
+SUPPLY_SCREENSHOT_FOLDERS = %w[
+  phoneScreenshots sevenInchScreenshots tenInchScreenshots
+  tvScreenshots wearScreenshots
+].freeze
+
+# The value of a required option or environment variable, or a clear error
+# naming it. GitHub passes a secret that was never set as an empty string,
+# so empty counts as missing: an upload must not start on a blank key.
+def required(value, name)
+  value = value.to_s.strip
+  UI.user_error!("#{name} is not set.") if value.empty?
+  value
+end
+
+def directory(path, what)
+  path = required(path, "path")
+  unless File.directory?(path)
+    UI.user_error!(
+      "There is no #{what} folder at #{path}. Write the screenshots with " \
+      "OutputLayout.fastlane() and pass its root as fastlane_root.",
+    )
+  end
+  path
+end
+
+platform :ios do
+  desc "Name each screenshot's App Store set with deliver's own loader; offline"
+  lane :check do |options|
+    path = directory(options[:path], "App Store screenshots")
+    require "deliver"
+    shots = Deliver::Loader.load_app_screenshots(path, false)
+    UI.user_error!("deliver found no screenshots in #{path}.") if shots.empty?
+    shots.group_by(&:display_type).each do |type, group|
+      UI.success("#{type}: #{group.count} (#{group.map(&:language).uniq.sort.join(", ")})")
+    end
+  end
+
+  desc "Replace the App Store screenshots on the version being prepared"
+  lane :upload do |options|
+    path = directory(options[:path], "App Store screenshots")
+    api_key = app_store_connect_api_key(
+      key_id: required(ENV["APP_STORE_CONNECT_KEY_IDENTIFIER"], "APP_STORE_CONNECT_KEY_IDENTIFIER"),
+      issuer_id: required(ENV["APP_STORE_CONNECT_ISSUER_ID"], "APP_STORE_CONNECT_ISSUER_ID"),
+      key_content: required(ENV["APP_STORE_CONNECT_PRIVATE_KEY"], "APP_STORE_CONNECT_PRIVATE_KEY"),
+    )
+
+    # Screenshots belong to a version Apple still lets you edit ("Prepare
+    # for Submission") and go live only when it is released. With no such
+    # version, deliver fails without touching the live one. Given a version
+    # (e.g. "2.3.0"), deliver creates it if none is being prepared, and
+    # renames the one being prepared if there is one. Nothing is submitted.
+    version = options[:version].to_s.strip
+    attempts = 0
+    begin
+      attempts += 1
+      deliver(
+        api_key: api_key,
+        app_identifier: required(options[:app_identifier], "app_identifier"),
+        screenshots_path: path,
+        overwrite_screenshots: true,
+        skip_binary_upload: true,
+        skip_metadata: true,
+        skip_app_version_update: version.empty?,
+        app_version: version.empty? ? nil : version,
+        submit_for_review: false,
+        run_precheck_before_submit: false,
+        force: true, # no HTML preview to confirm on CI
+      )
+    rescue FastlaneCore::Interface::FastlaneError => e
+      # deliver deletes the old screenshots, then checks five times in a
+      # row, with no pause, that they are gone. App Store Connect takes a
+      # moment to show deletions, so the check can fail although they went
+      # through (seen on Flyby's listing, 2026-10-01). Waiting and running
+      # deliver again deletes whatever is left, then uploads.
+      raise unless e.message.include?("Failed verification of all screenshots deleted")
+      raise if attempts >= 3
+      UI.important("App Store Connect still lists deleted screenshots; trying again in 30 s (attempt #{attempts + 1} of 3).")
+      sleep(30)
+      retry
+    end
+  end
+end
+
+platform :android do
+  desc "Count the screenshots in each supply folder; offline"
+  lane :check do |options|
+    path = directory(options[:path], "Google Play metadata")
+    found = Dir.glob(File.join(path, "*", "images", "{#{SUPPLY_SCREENSHOT_FOLDERS.join(",")}}", "*.{png,jpg,jpeg}"))
+    UI.user_error!("supply would find no screenshots in #{path}.") if found.empty?
+    found.group_by { |file| File.basename(File.dirname(file)) }.sort.each do |folder, group|
+      locales = group.map { |file| file.delete_prefix("#{path}/").split("/").first }.uniq.sort
+      UI.success("#{folder}: #{group.count} (#{locales.join(", ")})")
+    end
+  end
+
+  desc "Replace the Google Play listing screenshots"
+  lane :upload do |options|
+    # Changes the store listing, which goes live after Google's review; no
+    # release is created or changed.
+    supply(
+      package_name: required(options[:package_name], "package_name"),
+      json_key_data: required(ENV["GCLOUD_SERVICE_ACCOUNT_CREDENTIALS"], "GCLOUD_SERVICE_ACCOUNT_CREDENTIALS"),
+      metadata_path: directory(options[:path], "Google Play metadata"),
+      # supply needs a release on this track, even with changelogs skipped,
+      # and writes nothing to it. An app that is only on internal testing
+      # has none on production, its default (Gravity Brew).
+      track: required(options[:track], "track"),
+      skip_upload_apk: true,
+      skip_upload_aab: true,
+      skip_upload_metadata: true,
+      skip_upload_changelogs: true,
+      skip_upload_images: true, # icon and feature graphic
+      skip_upload_screenshots: false,
+    )
+  end
+end
