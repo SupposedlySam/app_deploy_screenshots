@@ -1,3 +1,7 @@
+## 1.3.0+3
+
+The package is unchanged. The CHANGELOG now lists the `viewPadding` fix that shipped in 1.3.0.
+
 ## 1.3.0+2
 
 The package is unchanged; the README and the `v1` action are updated.
@@ -21,6 +25,7 @@ iPhone Duo support (#2). Everything written for 1.2 keeps working, and existing 
 - feat: `Device.camera` declares the camera for `ScreenCutout.auto` to draw: `CameraCutout.hole(diameter:, top:, left:/right:)`, `.island`, `.notch` or `.none`. Devices that don't declare one keep the guess from their top inset.
 - feat: `Device.screenCorners` gives each screen corner its own radius (the Duo's outer display is tighter on the hinge side). `Device.screenRadii` reads the radii either way.
 - feat: a warning when two devices upload into one App Store Connect set, such as two 6.9" sizes or both Duo displays, or when a device's size fits no set. fastlane deliver's display types are mirrored from its `app_screenshot.rb`.
+- fix: a device's safe area now sets `viewPadding` as well as `padding`, as a real device with the keyboard down reports them, in `byDevice` and its relatives and in `TestFlutterView.safeAreaTestValue`. `MediaQuery.viewPaddingOf` read zero before, so widgets that read it laid out as if there were no notch or home indicator; both are reset after each device. Reported by Flyby. (Left out of this entry when 1.3.0 was published; added in 1.3.0+3.)
 - `DisplaySize.fiveFour` (5.4) and `DisplaySize.sevenSix` (7.6) are new, for the Duo's displays. They are added at the end of the enum, so no existing value's index or order changes. A `switch` that lists every `DisplaySize` value without a default now needs these two cases.
 
 ## 1.2.1
