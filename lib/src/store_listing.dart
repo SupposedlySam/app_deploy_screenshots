@@ -6,6 +6,7 @@ import 'annotations.dart';
 import 'capture/capture_request.dart';
 import 'capture/capture_session.dart';
 import 'capture/screen_capturer.dart';
+import 'creative_asset.dart';
 import 'device_mockup.dart';
 import 'frame/marketing_frame.dart';
 import 'output/manifest_report.dart';
@@ -203,6 +204,42 @@ final class StoreListing {
       output: output,
       order: order,
       referenceSize: referenceSize,
+      localizationsDelegates: localizationsDelegates,
+      theme: theme,
+    );
+    _records.addAll(written);
+    return written;
+  }
+
+  /// The App Store's header and search results artwork, in the listing's
+  /// variants. It isn't one of the slides, so it takes no place in the
+  /// order. See `AppDeployScreenshots.creativeAssets`.
+  ///
+  /// [device] is the one `captures.of(shot)` finds: by default the listing's
+  /// first iOS device.
+  Future<List<ScreenshotRecord>> creativeAssets(
+    String name, {
+    required WidgetSlideBuilder builder,
+    List<CreativeAsset> assets = CreativeAsset.perPlacement,
+    Device? device,
+    Size referenceSafeArea = const Size(400, 200),
+    Iterable<LocalizationsDelegate<dynamic>>? localizationsDelegates,
+    ThemeData Function(ScreenshotContext shot)? theme,
+  }) async {
+    final written = await _pipeline.creativeAll(
+      tester,
+      name,
+      builder: builder,
+      assets: assets,
+      device:
+          device ??
+          devices.firstWhere(
+            (d) => d.platform == DevicePlatform.ios,
+            orElse: () => Device.appStoreIphone69,
+          ),
+      variants: variants,
+      output: output,
+      referenceSafeArea: referenceSafeArea,
       localizationsDelegates: localizationsDelegates,
       theme: theme,
     );

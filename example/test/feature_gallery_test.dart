@@ -211,4 +211,47 @@ void main() {
       ),
     );
   });
+
+  testWidgets('creative assets', (tester) async {
+    await start(tester, 'creative_assets');
+    final inbox = await listing.captureScreens();
+    await tester.tap(find.text('Priya Patel'));
+    await tester.pump(const Duration(seconds: 1));
+    final chat = await listing.captureScreens();
+
+    // The background fills the image; SafeArea keeps the words and phones
+    // where the App Store never crops.
+    await listing.creativeAssets(
+      'launch',
+      builder: (context, shot) => DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Color(0xFFE0E7FF), Color(0xFFFDF2F8), Color(0xFFFFEDD5)],
+          ),
+        ),
+        child: SafeArea(
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'All your chats, one inbox',
+                  style: Theme.of(context).textTheme.headlineSmall!.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              for (final screen in [inbox, chat]) ...[
+                const SizedBox(width: 12),
+                DeviceMockup(
+                  screen: screen.of(shot),
+                  style: const DeviceStyle.detailed(),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+    await listing.writeReport();
+  });
 }

@@ -14,6 +14,7 @@ Every image in this README was rendered by the [example app](example/)'s tests. 
 - 📚 **A whole listing in one test**: the design set once, slides numbered in the order you add them
 - 🖼️ **Store artwork**: backgrounds, captions with highlighted words, devices with a Dynamic Island, side buttons and shadow, running off the edge or tilted
 - 🧩 **Slides from widgets**: posters, two phones side by side, and panoramas that run across several slides, laid out with ordinary Flutter
+- 🔍 **App Store header and search artwork**: Apple's creative assets at their exact sizes, with a warning when text strays outside the safe area
 - 🔦 **Annotations**: lift, spotlight, callout or magnify a widget, found by `Finder` so they follow it on every device
 - 🌗 **Variants**: light, dark and every locale, right to left included
 - 🚀 **fastlane-ready**: written straight into the folders `deliver` and `supply` upload from, checked before anything is captured, with an action that uploads them from CI using your own keys
@@ -23,7 +24,7 @@ Every image in this README was rendered by the [example app](example/)'s tests. 
 
 ```yaml
 dev_dependencies:
-  app_deploy_screenshots: ^1.3.0
+  app_deploy_screenshots: ^1.4.0
 ```
 
 Upgrading from an earlier 1.x? Your tests keep working as they are. A few 1.x options are deprecated in favour of new ones and will be removed in 2.0; see [Moving off deprecated options](#moving-off-deprecated-options).
@@ -385,6 +386,43 @@ await listing.panorama(
 );
 ```
 
+## App Store header and search results
+
+![A product page header and a search results image, each with a caption and two phones, the safe area outlined in green](https://raw.githubusercontent.com/SupposedlySam/app_deploy_screenshots/main/doc/images/1.4/creative_assets.png)
+
+On iOS 27 and iPadOS 27, the App Store shows wide artwork at the top of a product page and in search results. Apple calls these [creative assets](https://developer.apple.com/app-store/asset-best-practices/). `listing.creativeAssets` draws them from a widget, with the same captures as your slides:
+
+```dart
+final inbox = await listing.captureScreens();
+
+await listing.creativeAssets(
+  'launch',
+  builder: (context, shot) => ColoredBox(
+    color: const Color(0xFFE0E7FF), // fills the whole image
+    child: SafeArea( // keeps its child where Apple never crops
+      child: Row(
+        children: [
+          const Expanded(child: Text('All your chats, one inbox')),
+          DeviceMockup(screen: inbox.of(shot)),
+        ],
+      ),
+    ),
+  ),
+);
+```
+
+| `CreativeAsset` | Pixels | Art safe area |
+|---|---|---|
+| `productPageHeader` | 3840 × 1646 | 1646 × 661 |
+| `searchResults` | 3840 × 2560 | 2168 × 1030 |
+| `universal` | 5244 × 2950 | 1402 × 962 |
+
+- You get the header and the search results image by default. For one image that serves both places, pass `assets: [CreativeAsset.universal]`.
+- Apple crops these images to fit each device, and only the art safe area is always shown. Text outside it prints a warning and is listed in the record's `textOutsideSafeArea`, so a test can expect it to be empty in every locale. Wrap text that is only decoration in `ExcludeSemantics`. Text inside an image or a `CustomPaint` isn't checked.
+- The review sheet outlines the safe area in green, as above. The image you upload has no outline.
+- Every safe area is laid out at about the same size in points (446 × 179 for the header, 410 × 195 for search results), so one text size suits them all. `shot.creativeAsset` says which one is being drawn, if you want to lay them out differently.
+- Files go into `creative_assets/` under the output root, one per locale, away from the folders fastlane uploads. Upload them yourself in App Store Connect; the upload action only sends screenshots.
+
 ## Variants
 
 ![The inbox in light and dark, English and French](https://raw.githubusercontent.com/SupposedlySam/app_deploy_screenshots/main/doc/images/1.2/variants.png)
@@ -533,7 +571,7 @@ The script installs fastlane into `BUNDLE_PATH`, or into `vendor/bundle` beside 
 `await listing.writeReport()` (or `AppDeployScreenshots.writeReport(tester: tester)`) writes:
 
 - `_review/<platform>__<device>.png`: one contact sheet per device folder, to check a whole listing at a glance. They live in `_review/` so upload tools don't pick them up.
-- `manifest.json`: every image with its path, device, pixel size, order, locale, brightness, source (app, widget or poster) and caption coverage. Test files run in separate isolates, so each call merges with the existing manifest.
+- `manifest.json`: every image with its path, device, pixel size, order, locale, brightness, source (app, widget or poster) and caption coverage, and the safe area of creative assets. Test files run in separate isolates, so each call merges with the existing manifest.
 
 It also checks Google Play's guidance that text should cover no more than 20% of a screenshot. Every Play image whose caption covers more than `playCaptionCoverageLimit` (default `0.2`) is printed and returned. It only warns; pass `null` to skip the check.
 

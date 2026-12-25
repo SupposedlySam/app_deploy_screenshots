@@ -13,6 +13,11 @@ abstract final class OutputPaths {
   static String store(String root, Device device, ScreenshotContext context) =>
       '$root/${device.platform.name}/${device.name}/${context.fileStem}.png';
 
+  /// The folder creative assets go in, under any layout's root. Its own
+  /// folder, because fastlane uploads every image in a screenshot folder as
+  /// a screenshot.
+  static String creativeAssets(String root) => '$root/creative_assets';
+
   /// `app_deploy_screenshots/<platform>/<size>_<device>/<stem>.png`. Used by
   /// `byPlatform`.
   static String platform(Device device, ScreenshotContext context) =>

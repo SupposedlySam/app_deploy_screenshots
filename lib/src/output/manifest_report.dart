@@ -19,7 +19,13 @@ abstract final class ManifestReport {
   }) async {
     Future<void> write() async {
       if (manifest) await Manifest.write(root, session.records);
-      if (contactSheets) await ContactSheets.write(root, columns: columns);
+      if (contactSheets) {
+        await ContactSheets.write(
+          root,
+          columns: columns,
+          safeAreas: Manifest.safeAreas(root, session.records),
+        );
+      }
     }
 
     await (tester == null ? write() : tester.runAsync(write));

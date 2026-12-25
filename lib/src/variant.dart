@@ -3,6 +3,7 @@ import 'dart:ui' show Brightness, Locale, Size, TextDirection;
 import 'package:flutter/foundation.dart';
 
 import '../device.dart';
+import 'creative_asset.dart';
 
 /// One rendering of a screen: a brightness, a locale, or both.
 ///
@@ -109,7 +110,12 @@ class ScreenshotContext {
     this.order,
     this.canvasSize,
     this.source = ScreenshotSource.app,
+    this.creativeAsset,
   });
+
+  /// The App Store creative asset being drawn, or null for a screenshot. A
+  /// builder can use it to lay the header and search results out differently.
+  final CreativeAsset? creativeAsset;
 
   /// The output size in pixels, when known before rendering (widget slides
   /// and posters).
@@ -123,6 +129,7 @@ class ScreenshotContext {
     int? order,
     Size? canvasSize,
     ScreenshotSource? source,
+    CreativeAsset? creativeAsset,
   }) => ScreenshotContext(
     name: name ?? this.name,
     device: device ?? this.device,
@@ -130,6 +137,7 @@ class ScreenshotContext {
     order: order ?? this.order,
     canvasSize: canvasSize ?? this.canvasSize,
     source: source ?? this.source,
+    creativeAsset: creativeAsset ?? this.creativeAsset,
   );
 
   /// What the slide is made from.

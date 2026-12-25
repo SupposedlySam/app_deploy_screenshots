@@ -23,6 +23,7 @@ class SlideWriter {
     bool framed = false,
     double? captionCoverage,
     ScreenshotSource source = ScreenshotSource.app,
+    List<String> textOutsideSafeArea = const [],
   }) async {
     final bytes = await PngEncoder.encode(image);
     final file = File(path);
@@ -36,6 +37,7 @@ class SlideWriter {
       framed: framed,
       captionCoverage: captionCoverage,
       source: source,
+      textOutsideSafeArea: textOutsideSafeArea,
     );
     image.dispose();
     session.records.add(record);

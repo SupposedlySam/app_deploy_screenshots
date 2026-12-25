@@ -21,6 +21,7 @@ class ScreenshotRecord {
     required this.framed,
     this.captionCoverage,
     this.source = ScreenshotSource.app,
+    this.textOutsideSafeArea = const [],
   });
 
   final String path;
@@ -38,8 +39,13 @@ class ScreenshotRecord {
   /// What the image was made from.
   final ScreenshotSource source;
 
+  /// For an App Store creative asset, each text that reaches outside the art
+  /// safe area, where Apple may crop it. Empty when all of it fits.
+  final List<String> textOutsideSafeArea;
+
   Map<String, Object?> toJson(String root) {
     final device = context.device;
+    final creative = context.creativeAsset;
     return {
       'path': _relative(path, root),
       'source': source.name,
@@ -57,6 +63,16 @@ class ScreenshotRecord {
       'variant': context.variant.suffix,
       'framed': framed,
       'captionCoverage': captionCoverage,
+      if (creative != null) ...{
+        'creativeAsset': creative.name,
+        'safeArea': [
+          creative.safeArea.left,
+          creative.safeArea.top,
+          creative.safeArea.width,
+          creative.safeArea.height,
+        ],
+        'textOutsideSafeArea': textOutsideSafeArea,
+      },
     };
   }
 }
@@ -100,6 +116,38 @@ abstract final class Manifest {
     return tmp.rename(file.path);
   }
 
+  /// The safe area of each creative asset under [root], in pixels, by path
+  /// relative to it: those in the manifest, which other test files may have
+  /// written, and [records].
+  static Map<String, Rect> safeAreas(
+    String root,
+    List<ScreenshotRecord> records,
+  ) {
+    final file = File('$root/manifest.json');
+    final json = file.existsSync()
+        ? jsonDecode(file.readAsStringSync()) as Map
+        : const {};
+    return {
+      for (final e in (json['screenshots'] as List? ?? const []).cast<Map>())
+        if (e['safeArea'] case [
+          final num left,
+          final num top,
+          final num width,
+          final num height,
+        ])
+          e['path'] as String: Rect.fromLTWH(
+            left.toDouble(),
+            top.toDouble(),
+            width.toDouble(),
+            height.toDouble(),
+          ),
+      for (final r in records)
+        if (r.context.creativeAsset case final creative?
+            when _isUnder(r.path, root))
+          _relative(r.path, root): creative.safeArea,
+    };
+  }
+
   /// Screenshots in `<root>/manifest.json` for Google Play whose caption
   /// text covers more than [limit] of the image, as `(path, coverage)`.
   static List<(String, double)> captionCoverageOver(String root, double limit) {
@@ -127,11 +175,15 @@ abstract final class ContactSheets {
   /// `<root>/_review/`: a grid in file name order, labelled with the file
   /// name. With the default layouts a directory holds one device, so each
   /// sheet shows one device's whole listing.
+  ///
+  /// [safeAreas], by path relative to [root] and in image pixels, are
+  /// outlined on the sheet. The images themselves are never drawn on.
   static Future<List<File>> write(
     String root, {
     int columns = 5,
     double thumbnailHeight = 640,
     Color background = const Color(0xFFE5E5EA),
+    Map<String, Rect> safeAreas = const {},
   }) async {
     final dir = Directory(root);
     if (!dir.existsSync()) return const [];
@@ -156,7 +208,13 @@ abstract final class ContactSheets {
       final out = File('$root/$directoryName/$sheetName.png');
       await out.create(recursive: true);
       await out.writeAsBytes(
-        await _contactSheet(files, columns, thumbnailHeight, background),
+        await _contactSheet(
+          files,
+          [for (final f in files) safeAreas[_relative(f.path, root)]],
+          columns,
+          thumbnailHeight,
+          background,
+        ),
       );
       written.add(out);
     }
@@ -165,6 +223,7 @@ abstract final class ContactSheets {
 
   static Future<Uint8List> _contactSheet(
     List<File> files,
+    List<Rect?> safeAreas,
     int columns,
     double thumbHeight,
     Color background,
@@ -200,6 +259,28 @@ abstract final class ContactSheets {
         dst,
         Paint()..filterQuality = FilterQuality.medium,
       );
+      if (safeAreas[i] case final area?) {
+        final scale = thumbHeight / images[i].height;
+        final outline = Rect.fromLTWH(
+          x + area.left * scale,
+          y + area.top * scale,
+          area.width * scale,
+          area.height * scale,
+        );
+        // Two strokes, so it shows on light and dark artwork alike.
+        for (final (color, width) in const [
+          (Color(0xB3000000), 5.0),
+          (Color(0xFF00FF00), 2.0),
+        ]) {
+          canvas.drawRect(
+            outline,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = width
+              ..color = color,
+          );
+        }
+      }
       final label = TextPainter(
         text: TextSpan(
           text: files[i].uri.pathSegments.last,
