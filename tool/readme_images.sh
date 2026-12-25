@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Regenerates the README images in doc/images/1.2/ from the example app's
+# Regenerates the README images in doc/images/ from the example app's
 # store listing and feature gallery tests. Maintainers only; needs ImageMagick (`magick`) and fvm.
 #
 #   tool/readme_images.sh
@@ -12,6 +12,7 @@ set -euo pipefail
 
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 out="$repo/doc/images/1.2"
+out_1_4="$repo/doc/images/1.4"
 shots="$repo/example/app_deploy_screenshots"
 
 (cd "$repo/example" && rm -rf app_deploy_screenshots &&
@@ -22,7 +23,7 @@ ipad="$shots/ios/app_store_ipad_13"
 play="$shots/android"
 gallery="$shots/gallery"
 bg='#F4F4F5'
-mkdir -p "$out"
+mkdir -p "$out" "$out_1_4"
 
 # Several screenshots side by side at one height, on a neutral background,
 # [gap] pixels apart.
@@ -65,4 +66,12 @@ row 560 6 "$out/panorama.png" $(slides panorama)
 magick "$shots/_review/ios__app_store_iphone_6_9.png" -resize 1400x -strip \
   "$out/contact_sheet.png"
 
-ls -la "$out"
+# From the review sheets, for the safe area outline. The crop drops the
+# sheet's own margin and file name.
+creative="$gallery/creative_assets/_review/creative_assets__"
+magick "${creative}product_page_header.png" "${creative}search_results.png" \
+  -shave 33x33 -gravity south -chop 0x36 +gravity +repage \
+  -resize x480 -background "$bg" -splice 32x0 +append -chop 32x0 \
+  -bordercolor "$bg" -border 32 -strip "$out_1_4/creative_assets.png"
+
+ls -la "$out" "$out_1_4"

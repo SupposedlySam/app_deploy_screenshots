@@ -12,6 +12,7 @@ import 'package:app_deploy_screenshots/src/annotations.dart';
 import 'package:app_deploy_screenshots/src/capture/capture_session.dart';
 import 'package:app_deploy_screenshots/src/capture/capture_request.dart';
 import 'package:app_deploy_screenshots/src/capture/screen_capturer.dart';
+import 'package:app_deploy_screenshots/src/creative_asset.dart';
 import 'package:app_deploy_screenshots/src/device_mockup.dart';
 import 'package:app_deploy_screenshots/src/screenshot_pipeline.dart';
 import 'package:app_deploy_screenshots/src/shot_loop.dart';
@@ -40,6 +41,7 @@ export 'src/annotations.dart'
         MagnifierShape,
         Lift;
 export 'src/capture/screen_capturer.dart' show CustomPump, DeviceSetup;
+export 'src/creative_asset.dart' show CreativeAsset;
 export 'src/device_mockup.dart'
     show DeviceMockup, ScreenCapture, ScreenCaptures;
 export 'src/frame/device_style.dart'
@@ -408,6 +410,74 @@ class AppDeployScreenshots {
       theme: theme,
     );
   }
+
+  /// Renders a widget as App Store creative assets: the header at the top of
+  /// the product page and the image in search results ([assets]).
+  ///
+  /// ```dart
+  /// final home = await AppDeployScreenshots.captureScreens(
+  ///   tester,
+  ///   devices: const [Device.appStoreIphone69],
+  /// );
+  /// await AppDeployScreenshots.creativeAssets(
+  ///   tester,
+  ///   'launch',
+  ///   builder: (context, shot) => ColoredBox(
+  ///     color: brandBlue,
+  ///     child: SafeArea(
+  ///       child: Row(children: [
+  ///         const Expanded(child: Text('Plan less. Fly more.')),
+  ///         DeviceMockup(screen: home.of(shot)),
+  ///       ]),
+  ///     ),
+  ///   ),
+  /// );
+  /// ```
+  ///
+  /// Apple crops these images on some devices. The art safe area, which it
+  /// never crops, is the `MediaQuery` padding, so a [SafeArea] keeps its
+  /// child inside. Text that reaches outside it prints a warning and is
+  /// listed in [ScreenshotRecord.textOutsideSafeArea]; wrap text that is only
+  /// decoration in [ExcludeSemantics]. Text painted by a `CustomPaint` or
+  /// inside an image isn't checked. [writeReport] outlines the safe area on
+  /// its contact sheets, never on the image itself.
+  ///
+  /// The layout is scaled so that every safe area covers as many points as
+  /// [referenceSafeArea], in its own shape: about 446 × 179 for the header,
+  /// 410 × 195 for search results and 342 × 234 for the universal image. So
+  /// one text size suits all three.
+  ///
+  /// The images go in `creative_assets/` under [output]'s root, away from
+  /// the screenshots, because fastlane would upload them as screenshots.
+  /// Upload them in App Store Connect.
+  ///
+  /// `shot.creativeAsset` says which one is being drawn, and `shot.device` is
+  /// [device], so `captures.of(shot)` finds its screen; for another device's,
+  /// use `captures.of(shot.copyWith(device: ...))`. See [widgetForStores] for
+  /// the other parameters.
+  static Future<List<ScreenshotRecord>> creativeAssets(
+    WidgetTester tester,
+    String name, {
+    required WidgetSlideBuilder builder,
+    List<CreativeAsset> assets = CreativeAsset.perPlacement,
+    Device device = Device.appStoreIphone69,
+    OutputLayout output = const OutputLayout.folders(),
+    List<ScreenshotVariant> variants = const [ScreenshotVariant.none],
+    Size referenceSafeArea = const Size(400, 200),
+    Iterable<LocalizationsDelegate<dynamic>>? localizationsDelegates,
+    ThemeData Function(ScreenshotContext shot)? theme,
+  }) => _pipeline.creativeAll(
+    tester,
+    name,
+    builder: builder,
+    assets: assets,
+    device: device,
+    variants: variants,
+    output: output,
+    referenceSafeArea: referenceSafeArea,
+    localizationsDelegates: localizationsDelegates,
+    theme: theme,
+  );
 
   /// Captures the app on each of [devices] and [variants] and returns the
   /// screens instead of writing them, for laying out in a widget slide with

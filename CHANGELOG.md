@@ -1,3 +1,12 @@
+## 1.4.0
+
+App Store creative assets. Everything written for 1.3 keeps working, and existing tests write the same files.
+
+- feat: `listing.creativeAssets` and `AppDeployScreenshots.creativeAssets` render a widget as the App Store's product page header (3840 × 1646) and search results image (3840 × 2560), or as one `CreativeAsset.universal` image (5244 × 2950) for both. Sizes and art safe areas are those of Apple's specifications and templates. Asked for by Flyby.
+- feat: a `SafeArea` in the builder keeps its child inside the art safe area, which Apple never crops. Text that reaches outside it prints a warning and is listed in `ScreenshotRecord.textOutsideSafeArea`. `writeReport` outlines the safe area on the contact sheet, never on the image.
+- feat: `ScreenshotContext.creativeAsset` tells a builder which asset it is drawing.
+- Creative assets are written to `creative_assets/` under the output root, one per locale, away from the folders fastlane uploads. Uploading them is up to you, in App Store Connect.
+
 ## 1.3.0+3
 
 The package is unchanged. The CHANGELOG now lists the `viewPadding` fix that shipped in 1.3.0.

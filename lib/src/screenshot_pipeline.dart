@@ -7,8 +7,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'capture/capture_request.dart';
 import 'capture/capture_session.dart';
 import 'capture/screen_capturer.dart';
+import 'capture/text_bounds.dart';
 import 'capture/widget_renderer.dart';
 import '../device.dart';
+import 'creative_asset.dart';
 import 'device_mockup.dart';
 import 'frame/device_style.dart';
 import 'frame/frame_compositor.dart';
@@ -212,11 +214,69 @@ class ScreenshotPipeline {
     return records;
   }
 
+  /// Renders [builder] as each of [assets], once per variant. [device] is the
+  /// one the slide's `shot` names, to look captured screens up by.
+  Future<List<ScreenshotRecord>> creativeAll(
+    WidgetTester tester,
+    String name, {
+    required WidgetSlideBuilder builder,
+    required List<CreativeAsset> assets,
+    required Device device,
+    required List<ScreenshotVariant> variants,
+    required OutputLayout output,
+    Size referenceSafeArea = const Size(400, 200),
+    Iterable<LocalizationsDelegate<dynamic>>? localizationsDelegates,
+    ThemeData Function(ScreenshotContext shot)? theme,
+  }) async {
+    assert(assets.isNotEmpty);
+    assert(variants.isNotEmpty);
+    // Every path first, so a locale the store doesn't list or two images
+    // with one name is an error before anything is rendered.
+    final shots = <String, ScreenshotContext>{};
+    for (final asset in assets) {
+      for (final variant in variants) {
+        final shot = ScreenshotContext(
+          name: name,
+          device: variant.applyTo(device),
+          variant: variant,
+          source: ScreenshotSource.widget,
+          canvasSize: asset.pixelSize,
+          creativeAsset: asset,
+        );
+        final path = output.creativePathFor(shot);
+        if (shots[path] case final other?) {
+          throw ArgumentError(
+            '${other.creativeAsset} ${other.variant} and $asset $variant '
+            'would both be written to $path. Give each asset its own name, '
+            'and each variant its own locale or brightness.',
+          );
+        }
+        shots[path] = shot;
+      }
+    }
+    return [
+      for (final MapEntry(key: path, value: shot) in shots.entries)
+        await widget(
+          tester,
+          shot,
+          builder,
+          path: path,
+          referenceSize: referenceSafeArea,
+          localizationsDelegates: localizationsDelegates,
+          theme: theme?.call(shot),
+        ),
+    ];
+  }
+
   /// Renders [builder] as a whole slide at [context]'s canvas size.
   ///
   /// The widget is laid out in points of [referenceSize] scaled by canvas
   /// area, like captions, so one design covers a phone and a tablet canvas
   /// in the same proportions.
+  ///
+  /// A creative asset is scaled by its safe area instead, since that is where
+  /// the design has to fit. The safe area reaches the widget as `MediaQuery`
+  /// padding, and text outside it is reported.
   Future<ScreenshotRecord> widget(
     WidgetTester tester,
     ScreenshotContext context,
@@ -227,11 +287,9 @@ class ScreenshotPipeline {
     ThemeData? theme,
   }) async {
     final canvas = context.canvasSize!;
-    final unit = math.sqrt(
-      canvas.width *
-          canvas.height /
-          (referenceSize.width * referenceSize.height),
-    );
+    final creative = context.creativeAsset;
+    final unit = _unitFor(creative?.safeArea.size ?? canvas, referenceSize);
+    var outside = const <String>[];
     final image = await renderer.render(
       tester,
       Builder(builder: (c) => builder(c, context)),
@@ -241,13 +299,29 @@ class ScreenshotPipeline {
       locale: context.locale,
       localizationsDelegates: localizationsDelegates,
       theme: theme,
+      padding: creative == null ? EdgeInsets.zero : creative.safeInsets / unit,
+      onPainted: creative == null
+          ? null
+          : (root) => outside = TextBounds.outside(
+              root,
+              (creative.safeInsets / unit).deflateRect(Offset.zero & root.size),
+            ),
     );
+    if (outside.isNotEmpty) {
+      debugPrint(
+        '⚠️ app_deploy_screenshots: $path has text outside the art safe '
+        'area, where the App Store may crop it: '
+        '${outside.map((t) => '"$t"').join(', ')}. Put it in a SafeArea, or '
+        'in ExcludeSemantics if it is only decoration.',
+      );
+    }
     return (await tester.runAsync(
       () => writer.write(
         context,
         image,
         path: path,
         source: ScreenshotSource.widget,
+        textOutsideSafeArea: outside,
       ),
     ))!;
   }
@@ -267,11 +341,7 @@ class ScreenshotPipeline {
   }) async {
     assert(slices.length == paths.length && slices.isNotEmpty);
     final canvas = context.canvasSize!;
-    final unit = math.sqrt(
-      canvas.width *
-          canvas.height /
-          (referenceSize.width * referenceSize.height),
-    );
+    final unit = _unitFor(canvas, referenceSize);
     final whole = Size(canvas.width * slices.length, canvas.height);
     final wide = context.copyWith(canvasSize: whole);
     final image = await renderer.render(
@@ -369,6 +439,12 @@ class ScreenshotPipeline {
         ),
     };
   }
+
+  /// Pixels per layout point, for [pixels] to have the area of [reference]
+  /// in points.
+  static double _unitFor(Size pixels, Size reference) => math.sqrt(
+    pixels.width * pixels.height / (reference.width * reference.height),
+  );
 
   static void _dispose(Map<WidgetDecoration, ui.Image> images) {
     for (final image in images.values) {

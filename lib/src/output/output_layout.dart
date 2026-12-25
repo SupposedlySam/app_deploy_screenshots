@@ -82,6 +82,12 @@ sealed class OutputLayout {
   /// can't. Not part of the public API.
   @internal
   OutputPath pathsFor(List<Device> devices, List<ScreenshotVariant> variants);
+
+  /// The path for the creative asset [context] describes, apart from the
+  /// screenshots; throws `ArgumentError` if the App Store has no folder for
+  /// its locale. Not part of the public API.
+  @internal
+  String creativePathFor(ScreenshotContext context);
 }
 
 final class _Folders extends OutputLayout {
@@ -93,6 +99,11 @@ final class _Folders extends OutputLayout {
   @override
   OutputPath pathsFor(List<Device> devices, List<ScreenshotVariant> variants) =>
       (device, context) => OutputPaths.store(root, device, context);
+
+  @override
+  String creativePathFor(ScreenshotContext context) =>
+      '${OutputPaths.creativeAssets(root)}/${context.creativeAsset!.name}/'
+      '${context.fileStem}.png';
 
   @override
   bool operator ==(Object other) => other is _Folders && other.root == root;
@@ -226,12 +237,7 @@ final class _Fastlane extends OutputLayout {
       context.variant.locale ?? defaultLocale,
       device.platform,
     );
-    // The locale becomes the folder, so only the brightness stays in the
-    // name; the order prefix leads, because both tools sort by name.
-    final brightness = context.variant.brightness;
-    final stem =
-        '${context.orderPrefix}${context.name}'
-        '${brightness == null ? '' : '.${brightness.name}'}';
+    final stem = _stem(context);
     return switch (device.platform) {
       DevicePlatform.ios =>
         '$root/screenshots/$locale/${stem}_${device.name}.png',
@@ -239,6 +245,24 @@ final class _Fastlane extends OutputLayout {
         '$root/metadata/android/$locale/images/'
             '${supplyFolder(device)}/$stem.png',
     };
+  }
+
+  @override
+  String creativePathFor(ScreenshotContext context) {
+    final locale = _folder(
+      context.variant.locale ?? defaultLocale,
+      DevicePlatform.ios,
+    );
+    return '${OutputPaths.creativeAssets(root)}/$locale/'
+        '${_stem(context)}_${context.creativeAsset!.name}.png';
+  }
+
+  /// The locale becomes the folder, so only the brightness stays in the
+  /// name; the order prefix leads, because both tools sort by name.
+  static String _stem(ScreenshotContext context) {
+    final brightness = context.variant.brightness;
+    return '${context.orderPrefix}${context.name}'
+        '${brightness == null ? '' : '.${brightness.name}'}';
   }
 
   /// The locale folder for [locale] on [platform]'s store.

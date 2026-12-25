@@ -26,6 +26,9 @@ class WidgetRenderer {
   ///   (right-to-left for Arabic, Hebrew, Persian and Urdu);
   /// * a [Theme]: [theme], or a default one in [brightness].
   ///
+  /// [onPainted] is given the finished render tree, laid out in logical
+  /// points, to measure what was drawn.
+  ///
   /// The result is still artwork: animations are drawn at their first
   /// frame. The tree is unmounted afterwards, so state is disposed.
   Future<ui.Image> render(
@@ -38,6 +41,7 @@ class WidgetRenderer {
     EdgeInsets padding = EdgeInsets.zero,
     Iterable<LocalizationsDelegate<dynamic>>? localizationsDelegates,
     ThemeData? theme,
+    void Function(RenderBox root)? onPainted,
   }) async {
     final boundary = RenderRepaintBoundary();
     final renderView = RenderView(
@@ -146,6 +150,7 @@ class WidgetRenderer {
       // Images decode asynchronously; wait for them, then paint again.
       await tester.runAsync(() => ImagePrimer.prime(root));
       frame();
+      onPainted?.call(boundary);
       final target = Size(
         (logicalSize.width * pixelRatio).roundToDouble(),
         (logicalSize.height * pixelRatio).roundToDouble(),
